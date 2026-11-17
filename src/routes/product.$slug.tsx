@@ -32,7 +32,7 @@ export const Route = createFileRoute("/product/$slug")({
   component: ProductPage,
 });
 
-function Opt({ label, values, value, onChange }: { label: string; values?: string[]; value?: string; onChange: (v: string) => void }) {
+function Opt({ label, values, value, onChange }: { label: string; values?: string[] | undefined; value?: string | undefined; onChange: (v: string) => void }) {
   if (!values?.length) return null;
   return (
     <div>
@@ -67,7 +67,7 @@ function ProductPage() {
   const unit = priceForSize(p, size);
 
   const addToCart = () => {
-    if (!text.trim()) return toast.error("Add the main text first.");
+    if (!text.trim()) { toast.error("Add the main text first."); return; }
     add({ key: crypto.randomUUID(), productId: p.id, productName: p.name, unitPrice: unit, quantity: qty,
       customization: { text: text.trim(), secondLine: second.trim(), size, shape, color: [color, body].filter(Boolean).join(" / "), material, mounting } });
     toast.success("Added to cart");

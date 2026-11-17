@@ -3,10 +3,10 @@ export type Customization = {
   text: string;
   secondLine: string;
   size: string;
-  shape?: string;
-  color?: string;
-  material?: string;
-  mounting?: string;
+  shape?: string | undefined;
+  color?: string | undefined;
+  material?: string | undefined;
+  mounting?: string | undefined;
 };
 export type CartItem = {
   key: string;
@@ -23,7 +23,7 @@ export type Product = {
   short_description: string;
   base_price: number;
   price_options: { sizes: SizeOption[] };
-  customization_options: Record<string, string[]>;
+  customization_options: { shapes?: string[]; inkColors?: string[]; textColors?: string[]; bodyColors?: string[]; materials?: string[]; finishes?: string[]; mounting?: string[] };
   category_id: string;
   product_categories?: { name: string; slug: string } | null;
 };
