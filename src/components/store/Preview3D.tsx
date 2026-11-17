@@ -14,7 +14,7 @@ const MATERIALS: Record<string, { color: string; metal: number; rough: number; o
   "Black anodized": { color: "#222428", metal: 0.8, rough: 0.35 },
 };
 
-export type PreviewProps = { kind: "plate" | "stamp"; text: string; secondLine: string; shape?: string; color?: string; material?: string; body?: string };
+export type PreviewProps = { kind: "plate" | "stamp"; text: string; secondLine: string; shape?: string | undefined; color?: string | undefined; material?: string | undefined; body?: string | undefined };
 
 export default function Preview3D(p: PreviewProps) {
   const ink = COLORS[p.color ?? ""] ?? "#1f3f8f";
@@ -37,7 +37,7 @@ export default function Preview3D(p: PreviewProps) {
 }
 
 function Plate({ text, secondLine, material, ink }: PreviewProps & { ink: string }) {
-  const m = MATERIALS[material ?? ""] ?? MATERIALS["Brushed stainless"];
+  const m = MATERIALS[material ?? ""] ?? { color: "#b9bcbf", metal: 1, rough: 0.4 };
   return (
     <group rotation={[-0.15, 0, 0]}>
       <RoundedBox args={[3.2, 1.3, 0.08]} radius={0.04}>

@@ -48,7 +48,7 @@ function CartPage() {
       p_items: items.map((i) => ({ product_id: i.productId, quantity: i.quantity, customization: i.customization })),
     });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     const msg = buildOrderMessage(items, d, ref as string, settings?.default_order_message ?? "");
     const url = waOn ? whatsappUrl(num, msg) : null;
     setDone({ ref: ref as string, msg, url });
