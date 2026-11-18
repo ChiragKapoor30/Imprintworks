@@ -53,7 +53,7 @@ function Stamp({ text, secondLine, shape, body, ink }: PreviewProps & { ink: str
   const round = shape === "Round";
   const bodyColor = COLORS[body ?? ""] ?? "#6b4428";
   return (
-    <group rotation={[0.5, 0.4, 0]} position={[0, -0.2, 0]}>
+    <group rotation={[-0.72, 0.4, 0]} position={[0, -0.2, 0]}>
       {round ? (
         <mesh position={[0, 0.25, 0]}><cylinderGeometry args={[0.8, 0.8, 0.5, 48]} /><meshStandardMaterial color={bodyColor} roughness={0.5} /></mesh>
       ) : (
@@ -61,15 +61,15 @@ function Stamp({ text, secondLine, shape, body, ink }: PreviewProps & { ink: str
       )}
       <mesh position={[0, 0.85, 0]}><cylinderGeometry args={[0.18, 0.28, 0.7, 24]} /><meshStandardMaterial color={bodyColor} roughness={0.4} /></mesh>
       <mesh position={[0, 1.3, 0]}><sphereGeometry args={[0.32, 32, 32]} /><meshStandardMaterial color={bodyColor} roughness={0.4} /></mesh>
-      {/* rubber face, text faces down-forward for readability tilted */}
+      {/* Show the customized impression face toward the camera. */}
       <group position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
         {round ? (
           <mesh><circleGeometry args={[0.78, 48]} /><meshStandardMaterial color="#f1ece2" side={2} /></mesh>
         ) : (
           <mesh><planeGeometry args={[1.85, 0.95]} /><meshStandardMaterial color="#f1ece2" side={2} /></mesh>
         )}
-        <Text position={[0, secondLine ? 0.12 : 0, -0.01]} rotation={[Math.PI, 0, 0]} fontSize={0.17} maxWidth={round ? 1.3 : 1.7} color={ink} anchorX="center" anchorY="middle">{text || "YOUR TEXT"}</Text>
-        {secondLine && <Text position={[0, -0.15, -0.01]} rotation={[Math.PI, 0, 0]} fontSize={0.1} maxWidth={1.6} color={ink} anchorX="center">{secondLine}</Text>}
+        <Text position={[0, secondLine ? 0.12 : 0, 0.015]} fontSize={0.17} maxWidth={round ? 1.3 : 1.7} color={ink} anchorX="center" anchorY="middle">{text || "YOUR TEXT"}</Text>
+        {secondLine && <Text position={[0, -0.15, 0.015]} fontSize={0.1} maxWidth={1.6} color={ink} anchorX="center">{secondLine}</Text>}
       </group>
     </group>
   );
