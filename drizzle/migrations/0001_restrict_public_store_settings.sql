@@ -1,0 +1,4 @@
+DROP POLICY IF EXISTS "Public can read store settings" ON public.store_settings;
+DROP POLICY IF EXISTS "Signed-in users can read store settings" ON public.store_settings;
+CREATE POLICY "Public can read store settings" ON public.store_settings FOR SELECT TO anon USING (setting_key IN ('business_name', 'whatsapp_business_number', 'whatsapp_visible', 'default_order_message', 'hero_note', 'support_number'));
+CREATE POLICY "Signed-in users can read store settings" ON public.store_settings FOR SELECT TO authenticated USING (setting_key IN ('business_name', 'whatsapp_business_number', 'whatsapp_visible', 'default_order_message', 'hero_note', 'support_number'));
