@@ -8,6 +8,13 @@
       "when": 1794823331452,
       "tag": "0000_imprint_storefront",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794980774768,
+      "tag": "0001_restrict_public_store_settings",
+      "breakpoints": true
     }
   ]
 }
