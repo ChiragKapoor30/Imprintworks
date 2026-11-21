@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Storefront access
+- Keep owner tools in a distinct owner page; use authenticated role reads for display and database row-level policies as the authority, so client-side checks never grant access.
