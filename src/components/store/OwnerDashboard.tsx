@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json, Tables } from "@/integrations/supabase/types";
+import type { Json, Tables, TablesInsert } from "@/integrations/supabase/types";
 import { inr } from "@/lib/catalog";
 
 type Category = Tables<"product_categories">;
@@ -62,6 +62,9 @@ type SettingsDraft = {
 
 const emptyCategory: CategoryDraft = { name: "", slug: "", description: "", active: true, sortOrder: "0" };
 const emptyProduct: ProductDraft = { name: "", slug: "", description: "", categoryId: "", basePrice: "0", sizes: "", active: true, sortOrder: "0" };
+const emptyOptionsDraft: Record<OptionKey, string> = {
+  shapes: "", inkColors: "", bodyColors: "", textColors: "", materials: "", finishes: "", mounting: "",
+};
 const emptySettings: SettingsDraft = {
   businessName: "Imprint Works",
   heroNote: "",
@@ -76,7 +79,7 @@ function slugify(value: string) {
 }
 
 function optionLists(value: Json): Record<OptionKey, string[]> {
-  const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const source: Record<string, Json | undefined> = value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
   return Object.fromEntries(optionFields.map(({ key }) => {
     const list = source[key];
     return [key, Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : []];
@@ -85,12 +88,12 @@ function optionLists(value: Json): Record<OptionKey, string[]> {
 
 function sizeLines(value: Json) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "";
-  const sizes = value.sizes;
+  const sizes = value["sizes"];
   if (!Array.isArray(sizes)) return "";
   return sizes.flatMap((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-    const label = item.label;
-    const price = item.price;
+    const label = item["label"];
+    const price = item["price"];
     return typeof label === "string" && typeof price === "number" ? [`${label} | ${price}`] : [];
   }).join("\n");
 }
@@ -104,13 +107,14 @@ function formatItems(value: Json) {
   if (!Array.isArray(value)) return "Order items unavailable";
   return value.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return "Item details unavailable";
-    const name = typeof entry.product_name === "string" ? entry.product_name : "Product";
-    const quantity = typeof entry.quantity === "number" ? entry.quantity : 1;
-    const subtotal = typeof entry.subtotal === "number" ? inr(entry.subtotal) : "";
-    const custom = entry.customization && typeof entry.customization === "object" && !Array.isArray(entry.customization)
-      ? entry.customization
+    const name = typeof entry["product_name"] === "string" ? entry["product_name"] : "Product";
+    const quantity = typeof entry["quantity"] === "number" ? entry["quantity"] : 1;
+    const subtotal = typeof entry["subtotal"] === "number" ? inr(entry["subtotal"]) : "";
+    const rawCustom = entry["customization"];
+    const custom: Record<string, Json | undefined> = rawCustom && typeof rawCustom === "object" && !Array.isArray(rawCustom)
+      ? rawCustom
       : {};
-    const line = [custom.text, custom.secondLine].filter((part): part is string => typeof part === "string" && part.length > 0).join(" / ");
+    const line = [custom["text"], custom["secondLine"]].filter((part): part is string => typeof part === "string" && part.length > 0).join(" / ");
     return `${name} × ${quantity}${subtotal ? ` · ${subtotal}` : ""}${line ? `\n   ${line}` : ""}`;
   }).join("\n\n");
 }
@@ -198,7 +202,7 @@ export function OwnerDashboard({ user }: { user: User }) {
   const saveSettings = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const updatedAt = new Date().toISOString();
-    const rows: Tables<"store_settings", "Insert">[] = [
+    const rows: TablesInsert<"store_settings">[] = [
       { setting_key: "business_name", setting_value: settingsDraft.businessName.trim() as Json, updated_at: updatedAt },
       { setting_key: "hero_note", setting_value: settingsDraft.heroNote.trim() as Json, updated_at: updatedAt },
       { setting_key: "whatsapp_business_number", setting_value: settingsDraft.whatsappNumber.trim() as Json, updated_at: updatedAt },
@@ -314,9 +318,7 @@ function CatalogPanel({ categories, products, onSaved }: { categories: Category[
   const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(emptyCategory);
   const [productId, setProductId] = useState<string | null>(null);
   const [productDraft, setProductDraft] = useState<ProductDraft>(emptyProduct);
-  const [optionsDraft, setOptionsDraft] = useState<Record<OptionKey, string[]>>({
-    shapes: [], inkColors: [], bodyColors: [], textColors: [], materials: [], finishes: [], mounting: [],
-  });
+  const [optionsDraft, setOptionsDraft] = useState<Record<OptionKey, string>>({ ...emptyOptionsDraft });
 
   const beginCategory = (category?: Category) => {
     setCategoryId(category?.id ?? null);
@@ -361,9 +363,7 @@ function CatalogPanel({ categories, products, onSaved }: { categories: Category[
       active: product.active,
       sortOrder: String(product.sort_order),
     } : { ...emptyProduct, categoryId: categories[0]?.id ?? "" });
-    setOptionsDraft(product ? Object.fromEntries(optionFields.map(({ key }) => [key, optionLists(product.customization_options)[key].join(", ")])) as Record<OptionKey, string[]> : {
-      shapes: [], inkColors: [], bodyColors: [], textColors: [], materials: [], finishes: [], mounting: [],
-    });
+    setOptionsDraft(product ? Object.fromEntries(optionFields.map(({ key }) => [key, optionLists(product.customization_options)[key].join(", ")])) as Record<OptionKey, string> : { ...emptyOptionsDraft });
   };
 
   const saveProduct = async (event: FormEvent<HTMLFormElement>) => {
@@ -461,7 +461,7 @@ function CatalogPanel({ categories, products, onSaved }: { categories: Category[
             </div>
             <div className="space-y-2"><Label htmlFor="product-description">Description</Label><Textarea id="product-description" value={productDraft.description} onChange={(event) => setProductDraft({ ...productDraft, description: event.target.value })} /></div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2"><Label>Category</Label><Select value={productDraft.categoryId || undefined} onValueChange={(categoryId) => setProductDraft({ ...productDraft, categoryId })}><SelectTrigger aria-label="Product category"><SelectValue placeholder="Choose a category" /></SelectTrigger><SelectContent>{categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}</SelectContent></Select></div>
+              <div className="space-y-2"><Label>Category</Label><Select value={productDraft.categoryId} onValueChange={(categoryId) => setProductDraft({ ...productDraft, categoryId })}><SelectTrigger aria-label="Product category"><SelectValue placeholder="Choose a category" /></SelectTrigger><SelectContent>{categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}</SelectContent></Select></div>
               <div className="space-y-2"><Label htmlFor="product-base-price">Starting estimate (₹)</Label><Input id="product-base-price" type="number" min="0" step="0.01" required value={productDraft.basePrice} onChange={(event) => setProductDraft({ ...productDraft, basePrice: event.target.value })} /></div>
             </div>
             <div className="space-y-2"><Label htmlFor="product-sizes">Size prices</Label><Textarea id="product-sizes" value={productDraft.sizes} onChange={(event) => setProductDraft({ ...productDraft, sizes: event.target.value })} placeholder="Small | 249&#10;Medium | 349" /></div>
