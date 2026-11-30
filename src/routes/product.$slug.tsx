@@ -54,7 +54,10 @@ function ProductPage() {
   const plate = isPlate(p.product_categories?.slug) || !!o.materials;
   const sizes = p.price_options?.sizes ?? [];
   const [text, setText] = useState(plate ? "Dr. A. Sharma" : "ACME TRADERS");
-  const [second, setSecond] = useState(plate ? "Cabin 204" : "New Delhi");
+  const [lineCount, setLineCount] = useState(2);
+  const [extra, setExtra] = useState<string[]>([plate ? "Cabin 204" : "New Delhi", "", "", ""]);
+  const extraLines = extra.slice(0, lineCount - 1);
+  const second = extraLines.map((l) => l.trim()).filter(Boolean).join("\n");
   const [size, setSize] = useState(sizes[0]?.label ?? "");
   const [shape, setShape] = useState(o.shapes?.[0]);
   const [color, setColor] = useState((o.inkColors ?? o.textColors)?.[0]);
@@ -69,7 +72,7 @@ function ProductPage() {
   const addToCart = () => {
     if (!text.trim()) { toast.error("Add the main text first."); return; }
     add({ key: crypto.randomUUID(), productId: p.id, productName: p.name, unitPrice: unit, quantity: qty,
-      customization: { text: text.trim(), secondLine: second.trim(), size, shape, color: [color, body].filter(Boolean).join(" / "), material, mounting } });
+      customization: { text: text.trim(), secondLine: second.split("\n").join(" / "), size, shape, color: [color, body].filter(Boolean).join(" / "), material, mounting } });
     toast.success("Added to cart");
     nav({ to: "/cart" });
   };
@@ -91,8 +94,11 @@ function ProductPage() {
           <p className="mt-2 text-muted-foreground">{p.short_description}</p>
           <p className="mt-2 text-xs text-muted-foreground">Drag the preview to rotate it.</p>
         </div>
-        <div className="space-y-2"><Label htmlFor="t1">Main text</Label><Input id="t1" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} /></div>
-        <div className="space-y-2"><Label htmlFor="t2">Second line (optional)</Label><Input id="t2" maxLength={50} value={second} onChange={(e) => setSecond(e.target.value)} /></div>
+        <div className="space-y-2"><Label htmlFor="t1">Line 1 (main text)</Label><Input id="t1" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} /></div>
+        <Opt label="Number of lines" values={["1", "2", "3", "4", "5"]} value={String(lineCount)} onChange={(v) => setLineCount(Number(v))} />
+        {extraLines.map((l, i) => (
+          <div key={i} className="space-y-2"><Label htmlFor={`t${i + 2}`}>Line {i + 2}</Label><Input id={`t${i + 2}`} maxLength={50} value={l} onChange={(e) => setExtra((x) => x.map((v, j) => (j === i ? e.target.value : v)))} /></div>
+        ))}
         <Opt label="Size" values={sizes.map((s) => s.label)} value={size} onChange={setSize} />
         <Opt label="Shape" values={o.shapes} value={shape} onChange={setShape} />
         <Opt label={o.textColors ? "Text colour" : "Ink colour"} values={o.inkColors ?? o.textColors} value={color} onChange={setColor} />
