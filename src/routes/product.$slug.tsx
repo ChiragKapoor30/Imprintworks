@@ -79,7 +79,7 @@ function ProductPage() {
       <div className="h-[380px] overflow-hidden rounded-lg border border-border bg-muted lg:sticky lg:top-24 lg:h-[520px]">
         <ClientOnly fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Loading preview…</div>}>
           <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Loading preview…</div>}>
-            <Preview3D kind={plate ? "plate" : "stamp"} text={text} secondLine={second} shape={shape} color={color} material={material} body={body} />
+            <Preview3D kind={plate ? "plate" : "stamp"} text={text} secondLine={second} shape={shape} color={color} material={material} body={body} model={slug} />
           </Suspense>
         </ClientOnly>
       </div>

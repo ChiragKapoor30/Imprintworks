@@ -1,3 +1,4 @@
+import type React from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Text, RoundedBox, Environment, Lightformer, ContactShadows } from "@react-three/drei";
 
@@ -14,7 +15,7 @@ const MATERIALS: Record<string, { color: string; metal: number; rough: number; o
   "Black anodized": { color: "#222428", metal: 0.8, rough: 0.35 },
 };
 
-export type PreviewProps = { kind: "plate" | "stamp"; text: string; secondLine: string; shape?: string | undefined; color?: string | undefined; material?: string | undefined; body?: string | undefined };
+export type PreviewProps = { kind: "plate" | "stamp"; text: string; secondLine: string; shape?: string | undefined; color?: string | undefined; material?: string | undefined; body?: string | undefined; model?: string | undefined };
 
 export default function Preview3D(p: PreviewProps) {
   const ink = COLORS[p.color ?? ""] ?? "#1f3f8f";
@@ -28,7 +29,7 @@ export default function Preview3D(p: PreviewProps) {
           <Lightformer intensity={2} position={[0, 5, 0]} scale={[10, 10, 1]} />
           <Lightformer intensity={1} position={[-5, 1, -1]} rotation-y={Math.PI / 2} scale={[20, 1, 1]} />
         </Environment>
-        {p.kind === "plate" ? <Plate {...p} ink={ink} /> : <Stamp {...p} ink={ink} />}
+        {p.kind === "plate" ? <Plate {...p} ink={ink} /> : p.model === "everyday-rubber-stamp" ? <HandleStamp {...p} ink={ink} /> : p.model === "self-inking-office-stamp" ? <KnobStamp {...p} ink={ink} /> : p.model === "fine-detail-pre-inked-stamp" ? <BlockStamp {...p} ink={ink} /> : p.model === "custom-company-seal" ? <WaxSeal {...p} ink={ink} /> : <Stamp {...p} ink={ink} />}
         <ContactShadows position={[0, -0.9, 0]} opacity={0.4} blur={2.5} scale={8} />
         <OrbitControls enablePan={false} minDistance={2.5} maxDistance={7} />
       </Canvas>
@@ -72,5 +73,87 @@ function Stamp({ text, secondLine, shape, body, ink }: PreviewProps & { ink: str
         {secondLine && <Text position={[0, -0.15, 0.015]} fontSize={0.1} maxWidth={1.6} color={ink} anchorX="center">{secondLine}</Text>}
       </group>
     </group>
+  );
+}
+
+type SP = PreviewProps & { ink: string };
+function Face({ text, secondLine, ink, round, w = 1.85, h = 0.95, y = -0.02, bg = "#f1ece2" }: SP & { round: boolean; w?: number; h?: number; y?: number; bg?: string }) {
+  const r = Math.min(w, h) / 2;
+  return (
+    <group position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh>{round ? <circleGeometry args={[r, 48]} /> : <planeGeometry args={[w, h]} />}<meshStandardMaterial color={bg} side={2} /></mesh>
+      {round && <mesh position={[0, 0, 0.012]}><ringGeometry args={[r * 0.86, r * 0.92, 48]} /><meshBasicMaterial color={ink} side={2} /></mesh>}
+      <Text position={[0, secondLine ? 0.1 : 0, 0.015]} fontSize={round ? r * 0.2 : 0.17} maxWidth={round ? r * 1.5 : w * 0.9} color={ink} anchorX="center" anchorY="middle">{text || "YOUR TEXT"}</Text>
+      {secondLine && <Text position={[0, -0.13, 0.015]} fontSize={round ? r * 0.12 : 0.1} maxWidth={round ? r * 1.5 : w * 0.9} color={ink} anchorX="center">{secondLine}</Text>}
+    </group>
+  );
+}
+const Tilt = ({ children }: { children: React.ReactNode }) => <group rotation={[-0.72, 0.4, 0]} position={[0, -0.2, 0]}>{children}</group>;
+
+/** Cream wooden handle on a rectangular mount, with a blue ink pad. */
+function HandleStamp(p: SP) {
+  const cream = "#ece3c4";
+  return (
+    <>
+      <Tilt>
+        <RoundedBox args={[1.9, 0.25, 1]} radius={0.04} position={[0, 0.12, 0]}><meshStandardMaterial color={cream} roughness={0.55} /></RoundedBox>
+        <mesh position={[0, 0.03, 0]}><boxGeometry args={[1.88, 0.06, 0.98]} /><meshStandardMaterial color="#3a3a3a" /></mesh>
+        <mesh position={[0, 0.62, 0]}><cylinderGeometry args={[0.12, 0.2, 0.8, 24]} /><meshStandardMaterial color={cream} roughness={0.5} /></mesh>
+        <mesh position={[0, 1.15, 0]} scale={[1, 0.8, 1]}><sphereGeometry args={[0.3, 32, 32]} /><meshStandardMaterial color={cream} roughness={0.5} /></mesh>
+        <Face {...p} round={false} y={-0.005} />
+      </Tilt>
+      <group position={[1.6, -0.85, -0.8]} rotation={[0, -0.3, 0]}>
+        <RoundedBox args={[1.3, 0.12, 0.9]} radius={0.03}><meshStandardMaterial color="#1f3f9f" roughness={0.4} /></RoundedBox>
+        <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[1.1, 0.7]} /><meshStandardMaterial color="#14245e" roughness={0.9} /></mesh>
+      </group>
+    </>
+  );
+}
+
+/** Red knob handle with a navy round mount. */
+function KnobStamp(p: SP) {
+  return (
+    <Tilt>
+      <mesh position={[0, 0.12, 0]}><cylinderGeometry args={[0.72, 0.72, 0.24, 48]} /><meshStandardMaterial color="#1c2550" roughness={0.4} /></mesh>
+      <mesh position={[0, 0.32, 0]}><cylinderGeometry args={[0.35, 0.5, 0.18, 32]} /><meshStandardMaterial color="#1c2550" roughness={0.4} /></mesh>
+      <mesh position={[0, 0.78, 0]}><cylinderGeometry args={[0.42, 0.24, 0.8, 32]} /><meshStandardMaterial color="#c8261f" roughness={0.3} /></mesh>
+      <mesh position={[0, 1.18, 0]} scale={[1, 0.45, 1]}><sphereGeometry args={[0.42, 32, 32]} /><meshStandardMaterial color="#c8261f" roughness={0.3} /></mesh>
+      <Face {...p} round w={1.4} h={1.4} />
+    </Tilt>
+  );
+}
+
+/** Compact grey pre-inked block with a black base band. */
+function BlockStamp(p: SP) {
+  return (
+    <Tilt>
+      <mesh position={[0, 0.18, 0]}><boxGeometry args={[1.15, 0.36, 1.15]} /><meshStandardMaterial color="#202020" roughness={0.5} /></mesh>
+      <RoundedBox args={[1.05, 0.9, 1.05]} radius={0.08} position={[0, 0.8, 0]}><meshStandardMaterial color="#c9cbcd" roughness={0.45} /></RoundedBox>
+      <RoundedBox args={[1.12, 0.12, 1.12]} radius={0.03} position={[0, 1.28, 0]}><meshStandardMaterial color="#9fa2a5" roughness={0.4} /></RoundedBox>
+      <Face {...p} round w={1.1} h={1.1} />
+    </Tilt>
+  );
+}
+
+/** Brass wax-seal stamp with wooden handle, beside a gold wax impression. */
+function WaxSeal(p: SP) {
+  const gold = "#c99a2e";
+  return (
+    <>
+      <group position={[-1.0, -0.2, -0.6]} rotation={[0.2, 0, 0.5]} scale={0.8}>
+        <mesh><cylinderGeometry args={[0.38, 0.38, 0.22, 48]} /><meshStandardMaterial color="#b5853a" metalness={0.9} roughness={0.3} /></mesh>
+        <mesh position={[0, 0.25, 0]}><cylinderGeometry args={[0.16, 0.3, 0.3, 32]} /><meshStandardMaterial color="#b5853a" metalness={0.9} roughness={0.3} /></mesh>
+        <mesh position={[0, 0.9, 0]}><cylinderGeometry args={[0.2, 0.14, 1.1, 32]} /><meshStandardMaterial color="#7a4a26" roughness={0.6} /></mesh>
+        <mesh position={[0, 1.5, 0]}><sphereGeometry args={[0.22, 32, 32]} /><meshStandardMaterial color="#7a4a26" roughness={0.6} /></mesh>
+      </group>
+      <group position={[0.4, -0.5, 0]} rotation={[0.7, 0, 0]} scale={0.85}>
+        <mesh><cylinderGeometry args={[0.95, 1.0, 0.12, 12]} /><meshStandardMaterial color={gold} metalness={0.6} roughness={0.35} /></mesh>
+        <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.7, 0.76, 48]} /><meshStandardMaterial color="#8a6418" metalness={0.6} roughness={0.4} /></mesh>
+        <group position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <Text position={[0, p.secondLine ? 0.12 : 0, 0]} fontSize={0.15} maxWidth={1.2} color="#7a560f" anchorX="center" anchorY="middle">{p.text || "YOUR TEXT"}</Text>
+          {p.secondLine && <Text position={[0, -0.22, 0]} fontSize={0.1} maxWidth={1.2} color="#7a560f" anchorX="center">{p.secondLine}</Text>}
+        </group>
+      </group>
+    </>
   );
 }
