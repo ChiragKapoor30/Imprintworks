@@ -2,6 +2,7 @@ export type SizeOption = { label: string; price: number };
 export type Customization = {
   text: string;
   secondLine: string;
+  lineCount?: number | undefined;
   size: string;
   shape?: string | undefined;
   color?: string | undefined;
@@ -50,7 +51,8 @@ export function buildOrderMessage(items: CartItem[], d: Delivery, reference: str
   items.forEach((i, n) => {
     const c = i.customization;
     lines.push(`${n + 1}. ${i.productName} × ${i.quantity} — ${inr(i.unitPrice * i.quantity)}`);
-    lines.push(`   Text: ${c.text}${c.secondLine ? " / " + c.secondLine : ""}`);
+    const lineCount = c.lineCount ?? (c.secondLine ? c.secondLine.split(" / ").length + 1 : 1);
+    lines.push(`   Text (${lineCount} lines): ${c.text}${c.secondLine ? " / " + c.secondLine : ""}`);
     const extras = [c.size, c.shape, c.material, c.color, c.mounting].filter(Boolean).join(", ");
     if (extras) lines.push(`   Options: ${extras}`);
   });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { cartTotals, priceForSize, whatsappUrl, buildOrderMessage, type CartItem } from "./catalog";
 
-const item: CartItem = { key: "a", productId: "p", productName: "Stamp", unitPrice: 349, quantity: 2, customization: { text: "ACME", secondLine: "", size: "Medium" } };
+const item: CartItem = { key: "a", productId: "p", productName: "Stamp", unitPrice: 349, quantity: 2, customization: { text: "ACME", secondLine: "", lineCount: 1, size: "Medium" } };
 
 describe("catalog rules", () => {
   it("totals price × quantity", () => {
@@ -19,5 +19,10 @@ describe("catalog rules", () => {
     const m = buildOrderMessage([item], { name: "A", phone: "1", address: "x", city: "c", state: "s", postal: "1", notes: "" }, "IW-1", "Thanks");
     expect(m).toContain("IW-1");
     expect(m).toContain("698");
+  });
+  it("includes the selected line count in the order message", () => {
+    const threeLineItem = { ...item, customization: { ...item.customization, lineCount: 3, secondLine: "Floor 2 / Reception" } };
+    const message = buildOrderMessage([threeLineItem], { name: "A", phone: "1", address: "x", city: "c", state: "s", postal: "1", notes: "" }, "IW-2", "Thanks");
+    expect(message).toContain("Text (3 lines): ACME / Floor 2 / Reception");
   });
 });

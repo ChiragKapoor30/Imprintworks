@@ -72,7 +72,7 @@ function ProductPage() {
   const addToCart = () => {
     if (!text.trim()) { toast.error("Add the main text first."); return; }
     add({ key: crypto.randomUUID(), productId: p.id, productName: p.name, unitPrice: unit, quantity: qty,
-      customization: { text: text.trim(), secondLine: second.split("\n").join(" / "), size, shape, color: [color, body].filter(Boolean).join(" / "), material, mounting } });
+      customization: { text: text.trim(), secondLine: second.split("\n").join(" / "), lineCount, size, shape, color: [color, body].filter(Boolean).join(" / "), material, mounting } });
     toast.success("Added to cart");
     nav({ to: "/cart" });
   };
@@ -95,7 +95,7 @@ function ProductPage() {
           <p className="mt-2 text-xs text-muted-foreground">Drag the preview to rotate it.</p>
         </div>
         <div className="space-y-2"><Label htmlFor="t1">Line 1 (main text)</Label><Input id="t1" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} /></div>
-        <Opt label="Number of lines" values={["1", "2", "3", "4", "5"]} value={String(lineCount)} onChange={(v) => setLineCount(Number(v))} />
+        <Opt label="Number of Lines" values={["1", "2", "3", "4", "5"]} value={String(lineCount)} onChange={(v) => setLineCount(Number(v))} />
         {extraLines.map((l, i) => (
           <div key={i} className="space-y-2"><Label htmlFor={`t${i + 2}`}>Line {i + 2}</Label><Input id={`t${i + 2}`} maxLength={50} value={l} onChange={(e) => setExtra((x) => x.map((v, j) => (j === i ? e.target.value : v)))} /></div>
         ))}
