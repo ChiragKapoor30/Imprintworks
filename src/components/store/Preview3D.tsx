@@ -17,6 +17,11 @@ const MATERIALS: Record<string, { color: string; metal: number; rough: number; o
 
 export type PreviewProps = { kind: "plate" | "stamp"; text: string; secondLine: string; shape?: string | undefined; color?: string | undefined; material?: string | undefined; body?: string | undefined; model?: string | undefined };
 
+function fitSingleLine(text: string, width: number, preferredSize: number) {
+  const measuredText = text || "YOUR TEXT";
+  return Math.min(preferredSize, (width * 0.92) / (measuredText.length * 0.62));
+}
+
 export default function Preview3D(p: PreviewProps) {
   const ink = COLORS[p.color ?? ""] ?? "#1f3f8f";
   return (
@@ -39,12 +44,14 @@ export default function Preview3D(p: PreviewProps) {
 
 function Plate({ text, secondLine, material, ink }: PreviewProps & { ink: string }) {
   const m = MATERIALS[material ?? ""] ?? { color: "#b9bcbf", metal: 1, rough: 0.4 };
+  const displayText = text || "Your Name";
+  const displaySize = fitSingleLine(displayText, 3, 0.26);
   return (
     <group rotation={[-0.15, 0, 0]}>
       <RoundedBox args={[3.2, 1.3, 0.08]} radius={0.04}>
         <meshStandardMaterial color={m.color} metalness={m.metal} roughness={m.rough} transparent={!!m.opacity} opacity={m.opacity ?? 1} />
       </RoundedBox>
-      <Text position={[0, secondLine ? 0.48 : 0, 0.05]} fontSize={0.26} maxWidth={3} color={ink} anchorX="center" anchorY="middle" textAlign="center">{text || "Your Name"}</Text>
+      <Text position={[0, secondLine ? 0.48 : 0, 0.05]} fontSize={displaySize} maxWidth={3} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center">{displayText}</Text>
       {secondLine && <Text position={[0, 0.17, 0.05]} fontSize={0.14} maxWidth={3} color={ink} anchorX="center" anchorY="top" textAlign="center" lineHeight={1.3}>{secondLine}</Text>}
     </group>
   );
@@ -53,6 +60,9 @@ function Plate({ text, secondLine, material, ink }: PreviewProps & { ink: string
 function Stamp({ text, secondLine, shape, body, ink }: PreviewProps & { ink: string }) {
   const round = shape === "Round";
   const bodyColor = COLORS[body ?? ""] ?? "#6b4428";
+  const displayText = text || "YOUR TEXT";
+  const textWidth = round ? 1.3 : 1.7;
+  const displaySize = fitSingleLine(displayText, textWidth, 0.17);
   return (
     <group rotation={[-0.72, 0.4, 0]} position={[0, -0.2, 0]}>
       {round ? (
@@ -69,7 +79,7 @@ function Stamp({ text, secondLine, shape, body, ink }: PreviewProps & { ink: str
         ) : (
           <mesh><planeGeometry args={[1.85, 0.95]} /><meshStandardMaterial color="#f1ece2" side={2} /></mesh>
         )}
-        <Text position={[0, secondLine ? 0.31 : 0, 0.015]} fontSize={0.17} maxWidth={round ? 1.3 : 1.7} color={ink} anchorX="center" anchorY="middle" textAlign="center">{text || "YOUR TEXT"}</Text>
+        <Text position={[0, secondLine ? 0.31 : 0, 0.015]} fontSize={displaySize} maxWidth={textWidth} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center">{displayText}</Text>
         {secondLine && <Text position={[0, 0.1, 0.015]} fontSize={0.09} maxWidth={round ? 1.25 : 1.6} color={ink} anchorX="center" anchorY="top" textAlign="center" lineHeight={1.3}>{secondLine}</Text>}
       </group>
     </group>
@@ -79,11 +89,15 @@ function Stamp({ text, secondLine, shape, body, ink }: PreviewProps & { ink: str
 type SP = PreviewProps & { ink: string };
 function Face({ text, secondLine, ink, round, w = 1.85, h = 0.95, y = -0.02, bg = "#f1ece2" }: SP & { round: boolean; w?: number; h?: number; y?: number; bg?: string }) {
   const r = Math.min(w, h) / 2;
+  const displayText = text || "YOUR TEXT";
+  const textWidth = round ? r * 1.5 : w * 0.9;
+  const preferredSize = round ? r * 0.2 : 0.17;
+  const displaySize = fitSingleLine(displayText, textWidth, preferredSize);
   return (
     <group position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
       <mesh>{round ? <circleGeometry args={[r, 48]} /> : <planeGeometry args={[w, h]} />}<meshStandardMaterial color={bg} side={2} /></mesh>
       {round && <mesh position={[0, 0, 0.012]}><ringGeometry args={[r * 0.86, r * 0.92, 48]} /><meshBasicMaterial color={ink} side={2} /></mesh>}
-      <Text position={[0, secondLine ? r * 0.62 : 0, 0.015]} fontSize={round ? r * 0.2 : 0.17} maxWidth={round ? r * 1.5 : w * 0.9} color={ink} anchorX="center" anchorY="middle" textAlign="center">{text || "YOUR TEXT"}</Text>
+      <Text position={[0, secondLine ? r * 0.62 : 0, 0.015]} fontSize={displaySize} maxWidth={textWidth} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center">{displayText}</Text>
       {secondLine && <Text position={[0, r * 0.35, 0.015]} fontSize={round ? r * 0.12 : 0.1} maxWidth={round ? r * 1.5 : w * 0.9} color={ink} anchorX="center" anchorY="top" textAlign="center" lineHeight={1.3}>{secondLine}</Text>}
     </group>
   );
@@ -134,6 +148,8 @@ function BlockStamp(p: SP) {
 /** Brass wax-seal stamp with wooden handle, beside a gold wax impression. */
 function WaxSeal(p: SP) {
   const gold = "#c99a2e";
+  const displayText = p.text || "YOUR TEXT";
+  const displaySize = fitSingleLine(displayText, 1.2, 0.15);
   return (
     <>
       <group position={[-1.0, -0.2, -0.6]} rotation={[0.2, 0, 0.5]} scale={0.8}>
@@ -146,7 +162,7 @@ function WaxSeal(p: SP) {
         <mesh><cylinderGeometry args={[0.95, 1.0, 0.12, 12]} /><meshStandardMaterial color={gold} metalness={0.6} roughness={0.35} /></mesh>
         <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.7, 0.76, 48]} /><meshStandardMaterial color="#8a6418" metalness={0.6} roughness={0.4} /></mesh>
         <group position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <Text position={[0, p.secondLine ? 0.32 : 0, 0]} fontSize={0.15} maxWidth={1.2} color="#7a560f" anchorX="center" anchorY="middle" textAlign="center">{p.text || "YOUR TEXT"}</Text>
+          <Text position={[0, p.secondLine ? 0.32 : 0, 0]} fontSize={displaySize} maxWidth={1.2} whiteSpace="nowrap" color="#7a560f" anchorX="center" anchorY="middle" textAlign="center">{displayText}</Text>
           {p.secondLine && <Text position={[0, 0.1, 0]} fontSize={0.09} maxWidth={1.2} color="#7a560f" anchorX="center" anchorY="top" textAlign="center" lineHeight={1.3}>{p.secondLine}</Text>}
         </group>
       </group>
