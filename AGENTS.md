@@ -31,3 +31,7 @@ use the editor.
 
 ## Storefront access
 - Keep owner tools in a distinct owner page; use authenticated role reads for display and database row-level policies as the authority, so client-side checks never grant access.
+
+## Stamp customization
+- Use the shared text-line/font definitions to normalize preview and order data, retaining legacy cart support so older saved items remain readable.
+- Render every impression line separately with its Google Fonts file and fit using measured glyph bounds so font changes never wrap a configured line.

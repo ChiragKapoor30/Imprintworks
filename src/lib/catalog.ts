@@ -1,8 +1,11 @@
+import { customizationLines, type TextLine } from "./stamp-text";
+
 export type SizeOption = { label: string; price: number };
 export type Customization = {
   text: string;
   secondLine: string;
   lineCount?: number | undefined;
+  lines?: TextLine[] | undefined;
   size: string;
   shape?: string | undefined;
   color?: string | undefined;
@@ -51,8 +54,11 @@ export function buildOrderMessage(items: CartItem[], d: Delivery, reference: str
   items.forEach((i, n) => {
     const c = i.customization;
     lines.push(`${n + 1}. ${i.productName} × ${i.quantity} — ${inr(i.unitPrice * i.quantity)}`);
-    const lineCount = c.lineCount ?? (c.secondLine ? c.secondLine.split(" / ").length + 1 : 1);
-    lines.push(`   Text (${lineCount} lines): ${c.text}${c.secondLine ? " / " + c.secondLine : ""}`);
+    const textLines = customizationLines(c);
+    if (textLines.length) {
+      lines.push(`   Text (${textLines.length} lines): ${textLines.map((line) => line.text).join(" / ")}`);
+      textLines.forEach((line, index) => lines.push(`   Line ${index + 1} (${line.font}): ${line.text}`));
+    }
     const extras = [c.size, c.shape, c.material, c.color, c.mounting].filter(Boolean).join(", ");
     if (extras) lines.push(`   Options: ${extras}`);
   });

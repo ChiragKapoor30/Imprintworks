@@ -12,6 +12,7 @@ import { useCart } from "@/lib/cart";
 import { settingsQuery } from "@/lib/queries";
 import { buildOrderMessage, cartTotals, inr, whatsappUrl, type Delivery } from "@/lib/catalog";
 import { supabase } from "@/integrations/supabase/client";
+import { customizationLines } from "@/lib/stamp-text";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({
@@ -86,15 +87,15 @@ function CartPage() {
         <h1 className="font-display text-4xl">Your cart</h1>
         <ul className="mt-6 divide-y divide-border rounded-lg border border-border bg-card">
           {items.map((i) => (
-            <li key={i.key} className="flex gap-4 p-4">
-              <div className="flex-1">
+            <li key={i.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 p-4 sm:flex sm:gap-4">
+              <div className="col-span-2 min-w-0 flex-1 sm:col-span-1">
                 <p className="font-medium">{i.productName}</p>
-                <p className="text-sm text-muted-foreground">{i.customization.lineCount ?? (i.customization.secondLine ? i.customization.secondLine.split(" / ").length + 1 : 1)} lines · “{i.customization.text}”{i.customization.secondLine && ` · ${i.customization.secondLine}`}</p>
+                {customizationLines(i.customization).map((line, index) => <p key={index} className="break-words text-sm text-muted-foreground">Line {index + 1}: “{line.text}” · {line.font}</p>)}
                 <p className="text-xs text-muted-foreground">{[i.customization.size, i.customization.shape, i.customization.material, i.customization.color, i.customization.mounting].filter(Boolean).join(" · ")}</p>
               </div>
               <Input type="number" min={1} max={99} className="w-20" value={i.quantity} onChange={(e) => setQty(i.key, Number(e.target.value) || 1)} aria-label="Quantity" />
-              <p className="w-24 text-right font-semibold">{inr(i.unitPrice * i.quantity)}</p>
-              <button onClick={() => remove(i.key)} aria-label="Remove" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+              <div className="flex items-center gap-2"><p className="w-24 text-right font-semibold">{inr(i.unitPrice * i.quantity)}</p>
+              <Button variant="ghost" size="icon" onClick={() => remove(i.key)} aria-label="Remove" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button></div>
             </li>
           ))}
         </ul>

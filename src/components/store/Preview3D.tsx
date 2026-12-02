@@ -1,6 +1,7 @@
 import type React from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Text, RoundedBox, Environment, Lightformer, ContactShadows } from "@react-three/drei";
+import { activeTextLines, stampFont, type TextLine } from "@/lib/stamp-text";
 
 const COLORS: Record<string, string> = {
   Blue: "#1f3f8f", Black: "#1b1b1b", Red: "#a3271f", Green: "#2c6b3a", Walnut: "#6b4428", Burgundy: "#6e1f2c",
@@ -15,11 +16,24 @@ const MATERIALS: Record<string, { color: string; metal: number; rough: number; o
   "Black anodized": { color: "#222428", metal: 0.8, rough: 0.35 },
 };
 
-export type PreviewProps = { kind: "plate" | "stamp"; text: string; secondLine: string; shape?: string | undefined; color?: string | undefined; material?: string | undefined; body?: string | undefined; model?: string | undefined };
+export type PreviewProps = { kind: "plate" | "stamp"; lines: TextLine[]; shape?: string | undefined; color?: string | undefined; material?: string | undefined; body?: string | undefined; model?: string | undefined };
 
-function fitSingleLine(text: string, width: number, preferredSize: number) {
-  const measuredText = text || "YOUR TEXT";
-  return Math.min(preferredSize, (width * 0.92) / (measuredText.length * 0.62));
+function ImpressionLines({ lines, width, height, ink, z = 0.015, round = false }: { lines: TextLine[]; width: number; height: number; ink: string; z?: number; round?: boolean }) {
+  const active = activeTextLines(lines);
+  const spacing = height / Math.max(active.length, 1);
+  const fontSize = Math.min(height * 0.24, spacing * 0.65);
+  return <group>{active.map((line, index) => {
+    const y = ((active.length - 1) / 2 - index) * spacing;
+    const availableWidth = round ? width * Math.sqrt(Math.max(0.1, 1 - ((Math.abs(y) + fontSize / 2) / (height / 2)) ** 2)) : width;
+    return <Text key={`${index}-${line.font}`} position={[0, y, z]} font={stampFont(line.font).url} fontSize={fontSize} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center"
+      onSync={(mesh) => {
+        const bounds = mesh.textRenderInfo?.blockBounds;
+        if (!bounds) return;
+        const measuredWidth = bounds[2] - bounds[0];
+        const measuredHeight = bounds[3] - bounds[1];
+        mesh.scale.setScalar(Math.min(1, availableWidth / Math.max(measuredWidth, 0.001), spacing * 0.8 / Math.max(measuredHeight, 0.001)));
+      }}>{line.text}</Text>;
+  })}</group>;
 }
 
 export default function Preview3D(p: PreviewProps) {
@@ -42,27 +56,21 @@ export default function Preview3D(p: PreviewProps) {
   );
 }
 
-function Plate({ text, secondLine, material, ink }: PreviewProps & { ink: string }) {
+function Plate({ lines, material, ink }: PreviewProps & { ink: string }) {
   const m = MATERIALS[material ?? ""] ?? { color: "#b9bcbf", metal: 1, rough: 0.4 };
-  const displayText = text || "Your Name";
-  const displaySize = fitSingleLine(displayText, 3, 0.26);
   return (
     <group rotation={[-0.15, 0, 0]}>
       <RoundedBox args={[3.2, 1.3, 0.08]} radius={0.04}>
         <meshStandardMaterial color={m.color} metalness={m.metal} roughness={m.rough} transparent={!!m.opacity} opacity={m.opacity ?? 1} />
       </RoundedBox>
-      <Text position={[0, secondLine ? 0.48 : 0, 0.05]} fontSize={displaySize} maxWidth={3} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center">{displayText}</Text>
-      {secondLine && <Text position={[0, 0.17, 0.05]} fontSize={0.14} maxWidth={3} color={ink} anchorX="center" anchorY="top" textAlign="center" lineHeight={1.3}>{secondLine}</Text>}
+      <ImpressionLines lines={lines} width={2.9} height={1.05} ink={ink} z={0.05} />
     </group>
   );
 }
 
-function Stamp({ text, secondLine, shape, body, ink }: PreviewProps & { ink: string }) {
+function Stamp({ lines, shape, body, ink }: PreviewProps & { ink: string }) {
   const round = shape === "Round";
   const bodyColor = COLORS[body ?? ""] ?? "#6b4428";
-  const displayText = text || "YOUR TEXT";
-  const textWidth = round ? 1.3 : 1.7;
-  const displaySize = fitSingleLine(displayText, textWidth, 0.17);
   return (
     <group rotation={[-0.72, 0.4, 0]} position={[0, -0.2, 0]}>
       {round ? (
@@ -79,26 +87,20 @@ function Stamp({ text, secondLine, shape, body, ink }: PreviewProps & { ink: str
         ) : (
           <mesh><planeGeometry args={[1.85, 0.95]} /><meshStandardMaterial color="#f1ece2" side={2} /></mesh>
         )}
-        <Text position={[0, secondLine ? 0.31 : 0, 0.015]} fontSize={displaySize} maxWidth={textWidth} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center">{displayText}</Text>
-        {secondLine && <Text position={[0, 0.1, 0.015]} fontSize={0.09} maxWidth={round ? 1.25 : 1.6} color={ink} anchorX="center" anchorY="top" textAlign="center" lineHeight={1.3}>{secondLine}</Text>}
+        <ImpressionLines lines={lines} width={round ? 1.3 : 1.7} height={round ? 1.3 : 0.78} round={round} ink={ink} />
       </group>
     </group>
   );
 }
 
 type SP = PreviewProps & { ink: string };
-function Face({ text, secondLine, ink, round, w = 1.85, h = 0.95, y = -0.02, bg = "#f1ece2" }: SP & { round: boolean; w?: number; h?: number; y?: number; bg?: string }) {
+function Face({ lines, ink, round, w = 1.85, h = 0.95, y = -0.02, bg = "#f1ece2" }: SP & { round: boolean; w?: number; h?: number; y?: number; bg?: string }) {
   const r = Math.min(w, h) / 2;
-  const displayText = text || "YOUR TEXT";
-  const textWidth = round ? r * 1.5 : w * 0.9;
-  const preferredSize = round ? r * 0.2 : 0.17;
-  const displaySize = fitSingleLine(displayText, textWidth, preferredSize);
   return (
     <group position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
       <mesh>{round ? <circleGeometry args={[r, 48]} /> : <planeGeometry args={[w, h]} />}<meshStandardMaterial color={bg} side={2} /></mesh>
       {round && <mesh position={[0, 0, 0.012]}><ringGeometry args={[r * 0.86, r * 0.92, 48]} /><meshBasicMaterial color={ink} side={2} /></mesh>}
-      <Text position={[0, secondLine ? r * 0.62 : 0, 0.015]} fontSize={displaySize} maxWidth={textWidth} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center">{displayText}</Text>
-      {secondLine && <Text position={[0, r * 0.35, 0.015]} fontSize={round ? r * 0.12 : 0.1} maxWidth={round ? r * 1.5 : w * 0.9} color={ink} anchorX="center" anchorY="top" textAlign="center" lineHeight={1.3}>{secondLine}</Text>}
+      <ImpressionLines lines={lines} width={round ? r * 1.6 : w * 0.9} height={round ? r * 1.6 : h * 0.8} round={round} ink={ink} />
     </group>
   );
 }
@@ -148,8 +150,6 @@ function BlockStamp(p: SP) {
 /** Brass wax-seal stamp with wooden handle, beside a gold wax impression. */
 function WaxSeal(p: SP) {
   const gold = "#c99a2e";
-  const displayText = p.text || "YOUR TEXT";
-  const displaySize = fitSingleLine(displayText, 1.2, 0.15);
   return (
     <>
       <group position={[-1.0, -0.2, -0.6]} rotation={[0.2, 0, 0.5]} scale={0.8}>
@@ -162,8 +162,7 @@ function WaxSeal(p: SP) {
         <mesh><cylinderGeometry args={[0.95, 1.0, 0.12, 12]} /><meshStandardMaterial color={gold} metalness={0.6} roughness={0.35} /></mesh>
         <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.7, 0.76, 48]} /><meshStandardMaterial color="#8a6418" metalness={0.6} roughness={0.4} /></mesh>
         <group position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <Text position={[0, p.secondLine ? 0.32 : 0, 0]} fontSize={displaySize} maxWidth={1.2} whiteSpace="nowrap" color="#7a560f" anchorX="center" anchorY="middle" textAlign="center">{displayText}</Text>
-          {p.secondLine && <Text position={[0, 0.1, 0]} fontSize={0.09} maxWidth={1.2} color="#7a560f" anchorX="center" anchorY="top" textAlign="center" lineHeight={1.3}>{p.secondLine}</Text>}
+          <ImpressionLines lines={p.lines} width={1.2} height={1.2} round ink="#7a560f" z={0} />
         </group>
       </group>
     </>
