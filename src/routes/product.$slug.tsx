@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { activeTextLines, DEFAULT_STAMP_FONT, MAX_TEXT_LINES, STAMP_FONTS, stampFont, type TextLine } from "@/lib/stamp-text";
+import { activeTextLines, DEFAULT_TEXT_SIZE, MAX_TEXT_LINES, TEXT_SIZES, type TextLine } from "@/lib/stamp-text";
 import { productsQuery } from "@/lib/queries";
 import { inr, isPlate, priceForSize } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
@@ -59,7 +59,7 @@ function ProductPage() {
   const [lineCount, setLineCount] = useState(2);
   const [lines, setLines] = useState<TextLine[]>(() => Array.from({ length: MAX_TEXT_LINES }, (_, index) => ({
     text: index === 0 ? (plate ? "Dr. A. Sharma" : "ACME TRADERS") : index === 1 ? (plate ? "Cabin 204" : "New Delhi") : "",
-    font: DEFAULT_STAMP_FONT,
+    size: DEFAULT_TEXT_SIZE,
   })));
   const visibleLines = lines.slice(0, lineCount);
   const previewLines = activeTextLines(visibleLines);
@@ -107,10 +107,10 @@ function ProductPage() {
               <Input id={`t${index + 1}`} maxLength={50} value={line.text} onChange={(e) => updateLine(index, { text: e.target.value })} />
             </div>
             <div className="min-w-0 space-y-2">
-              <Label htmlFor={`font${index + 1}`}>Font</Label>
-              <Select value={line.font} onValueChange={(font) => updateLine(index, { font })}>
-                <SelectTrigger id={`font${index + 1}`} aria-label={`Font for line ${index + 1}`} className={`h-9 min-w-0 ${stampFont(line.font).className}`}><SelectValue /></SelectTrigger>
-                <SelectContent>{STAMP_FONTS.map((font) => <SelectItem key={font.name} value={font.name} className={font.className}>{font.name}</SelectItem>)}</SelectContent>
+              <Label htmlFor={`text-size${index + 1}`}>Font size</Label>
+              <Select value={line.size ?? DEFAULT_TEXT_SIZE} onValueChange={(size) => updateLine(index, { size })}>
+                <SelectTrigger id={`text-size${index + 1}`} aria-label={`Font size for line ${index + 1}`} className="h-9 min-w-0"><SelectValue /></SelectTrigger>
+                <SelectContent>{TEXT_SIZES.map((size) => <SelectItem key={size} value={size}>{size}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>

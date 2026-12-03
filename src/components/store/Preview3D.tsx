@@ -1,7 +1,7 @@
 import type React from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Text, RoundedBox, Environment, Lightformer, ContactShadows } from "@react-three/drei";
-import { activeTextLines, stampFont, type TextLine } from "@/lib/stamp-text";
+import { activeTextLines, fitTextScale, preferredTextSize, type TextLine } from "@/lib/stamp-text";
 
 const COLORS: Record<string, string> = {
   Blue: "#1f3f8f", Black: "#1b1b1b", Red: "#a3271f", Green: "#2c6b3a", Walnut: "#6b4428", Burgundy: "#6e1f2c",
@@ -21,17 +21,17 @@ export type PreviewProps = { kind: "plate" | "stamp"; lines: TextLine[]; shape?:
 function ImpressionLines({ lines, width, height, ink, z = 0.015, round = false }: { lines: TextLine[]; width: number; height: number; ink: string; z?: number; round?: boolean }) {
   const active = activeTextLines(lines);
   const spacing = height / Math.max(active.length, 1);
-  const fontSize = Math.min(height * 0.24, spacing * 0.65);
   return <group>{active.map((line, index) => {
+    const fontSize = preferredTextSize(line.size, height, spacing);
     const y = ((active.length - 1) / 2 - index) * spacing;
-    const availableWidth = round ? width * Math.sqrt(Math.max(0.1, 1 - ((Math.abs(y) + fontSize / 2) / (height / 2)) ** 2)) : width;
-    return <Text key={`${index}-${line.font}`} position={[0, y, z]} font={stampFont(line.font).url} fontSize={fontSize} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center"
+    const availableWidth = round ? width * Math.sqrt(Math.max(0.1, 1 - ((Math.abs(y) + spacing * 0.4) / (height / 2)) ** 2)) : width;
+    return <Text key={index} position={[0, y, z]} fontSize={fontSize} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center"
       onSync={(mesh) => {
         const bounds = mesh.textRenderInfo?.blockBounds;
         if (!bounds) return;
         const measuredWidth = bounds[2] - bounds[0];
         const measuredHeight = bounds[3] - bounds[1];
-        mesh.scale.setScalar(Math.min(1, availableWidth / Math.max(measuredWidth, 0.001), spacing * 0.8 / Math.max(measuredHeight, 0.001)));
+        mesh.scale.setScalar(fitTextScale(measuredWidth, measuredHeight, availableWidth, spacing * 0.8));
       }}>{line.text}</Text>;
   })}</group>;
 }

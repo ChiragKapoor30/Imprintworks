@@ -33,5 +33,5 @@ use the editor.
 - Keep owner tools in a distinct owner page; use authenticated role reads for display and database row-level policies as the authority, so client-side checks never grant access.
 
 ## Stamp customization
-- Use the shared text-line/font definitions to normalize preview and order data, retaining legacy cart support so older saved items remain readable.
-- Render every impression line separately with its Google Fonts file and fit using measured glyph bounds so font changes never wrap a configured line.
+- Use shared text-line/size normalization for preview and orders, defaulting legacy carts to Medium and retaining original line numbers so blank lines do not mislabel order details.
+- Render each impression line with Drei's original default typeface and fit measured glyph bounds within its face/row so size changes never wrap or overflow.

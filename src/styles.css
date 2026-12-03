@@ -181,10 +181,3 @@
 }
 body { font-family: var(--font-sans); }
 
-.stamp-font-manrope { font-family: "Manrope", sans-serif; }
-.stamp-font-lora { font-family: "Lora", serif; }
-.stamp-font-anton { font-family: "Anton", sans-serif; }
-.stamp-font-mono { font-family: "Roboto Mono", monospace; }
-.stamp-font-script { font-family: "Dancing Script", cursive; }
-.stamp-font-oswald { font-family: "Oswald", sans-serif; }
-.stamp-font-baskerville { font-family: "Libre Baskerville", serif; }

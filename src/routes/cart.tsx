@@ -90,7 +90,7 @@ function CartPage() {
             <li key={i.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 p-4 sm:flex sm:gap-4">
               <div className="col-span-2 min-w-0 flex-1 sm:col-span-1">
                 <p className="font-medium">{i.productName}</p>
-                {customizationLines(i.customization).map((line, index) => <p key={index} className="break-words text-sm text-muted-foreground">Line {index + 1}: “{line.text}” · {line.font}</p>)}
+                {customizationLines(i.customization).map((line) => <p key={line.lineNumber} className="break-words text-sm text-muted-foreground">Line {line.lineNumber} ({line.size}): “{line.text}”</p>)}
                 <p className="text-xs text-muted-foreground">{[i.customization.size, i.customization.shape, i.customization.material, i.customization.color, i.customization.mounting].filter(Boolean).join(" · ")}</p>
               </div>
               <Input type="number" min={1} max={99} className="w-20" value={i.quantity} onChange={(e) => setQty(i.key, Number(e.target.value) || 1)} aria-label="Quantity" />
