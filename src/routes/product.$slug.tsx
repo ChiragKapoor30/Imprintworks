@@ -1,12 +1,12 @@
 import { createFileRoute, Link, notFound, useNavigate, ClientOnly } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { activeTextLines, DEFAULT_TEXT_SIZE, MAX_TEXT_LINES, TEXT_SIZES, type TextLine } from "@/lib/stamp-text";
+import { activeTextLines, DEFAULT_TEXT_SIZE, MAX_TEXT_LINES, TEXT_SIZES, textSize, type TextLine, type TextFitReport } from "@/lib/stamp-text";
 import { productsQuery } from "@/lib/queries";
 import { inr, isPlate, priceForSize } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
@@ -63,6 +63,14 @@ function ProductPage() {
   })));
   const visibleLines = lines.slice(0, lineCount);
   const previewLines = activeTextLines(visibleLines);
+  const [fitReports, setFitReports] = useState<Record<number, TextFitReport>>({});
+  const reportFit = useCallback((report: TextFitReport) => {
+    setFitReports((current) => {
+      const previous = current[report.lineNumber];
+      if (previous?.text === report.text && previous.size === report.size && previous.reduced === report.reduced) return current;
+      return { ...current, [report.lineNumber]: report };
+    });
+  }, []);
   const updateLine = (index: number, patch: Partial<TextLine>) => setLines((current) => current.map((line, i) => i === index ? { ...line, ...patch } : line));
   const [size, setSize] = useState(sizes[0]?.label ?? "");
   const [shape, setShape] = useState(o.shapes?.[0]);
@@ -87,7 +95,7 @@ function ProductPage() {
       <div className="h-[380px] overflow-hidden rounded-lg border border-border bg-muted lg:sticky lg:top-24 lg:h-[520px]">
         <ClientOnly fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Loading preview…</div>}>
           <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Loading preview…</div>}>
-            <Preview3D kind={plate ? "plate" : "stamp"} lines={previewLines} shape={shape} color={color} material={material} body={body} model={slug} />
+            <Preview3D kind={plate ? "plate" : "stamp"} lines={previewLines} shape={shape} color={color} material={material} body={body} model={slug} onFit={reportFit} />
           </Suspense>
         </ClientOnly>
       </div>
@@ -100,21 +108,25 @@ function ProductPage() {
           <p className="mt-2 text-xs text-muted-foreground">Drag the preview to rotate it.</p>
         </div>
         <Opt label="Number of Lines" values={["1", "2", "3", "4", "5", "6"]} value={String(lineCount)} onChange={(v) => setLineCount(Number(v))} />
-        {visibleLines.map((line, index) => (
+        {visibleLines.map((line, index) => {
+          const report = fitReports[index + 1];
+          const reduced = !!line.text.trim() && report?.text === line.text.trim() && report.size === textSize(line.size) && report.reduced;
+          return (
           <div key={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_170px]">
             <div className="min-w-0 space-y-2">
               <Label htmlFor={`t${index + 1}`}>Line {index + 1} (optional)</Label>
-              <Input id={`t${index + 1}`} maxLength={50} value={line.text} onChange={(e) => updateLine(index, { text: e.target.value })} />
+              <Input id={`t${index + 1}`} maxLength={50} value={line.text} aria-describedby={reduced ? `fit-hint${index + 1}` : undefined} onChange={(e) => updateLine(index, { text: e.target.value })} />
             </div>
             <div className="min-w-0 space-y-2">
               <Label htmlFor={`text-size${index + 1}`}>Font size</Label>
-              <Select value={line.size ?? DEFAULT_TEXT_SIZE} onValueChange={(size) => updateLine(index, { size })}>
+              <Select value={String(textSize(line.size))} onValueChange={(size) => updateLine(index, { size: textSize(size) })}>
                 <SelectTrigger id={`text-size${index + 1}`} aria-label={`Font size for line ${index + 1}`} className="h-9 min-w-0"><SelectValue /></SelectTrigger>
-                <SelectContent>{TEXT_SIZES.map((size) => <SelectItem key={size} value={size}>{size}</SelectItem>)}</SelectContent>
+                <SelectContent>{TEXT_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
               </Select>
             </div>
+            {reduced && <p id={`fit-hint${index + 1}`} className="col-span-2 text-xs text-muted-foreground">Reduced to fit the stamp</p>}
           </div>
-        ))}
+        );})}
         <Opt label="Size" values={sizes.map((s) => s.label)} value={size} onChange={setSize} />
         <Opt label="Shape" values={o.shapes} value={shape} onChange={setShape} />
         <Opt label={o.textColors ? "Text colour" : "Ink colour"} values={o.inkColors ?? o.textColors} value={color} onChange={setColor} />

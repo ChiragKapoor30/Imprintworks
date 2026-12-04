@@ -57,7 +57,7 @@ export function buildOrderMessage(items: CartItem[], d: Delivery, reference: str
     const textLines = customizationLines(c);
     if (textLines.length) {
       lines.push(`   Text (${textLines.length} lines): ${textLines.map((line) => line.text).join(" / ")}`);
-      textLines.forEach((line) => lines.push(`   Line ${line.lineNumber} (${line.size}): ${line.text}`));
+      textLines.forEach((line) => lines.push(`   Line ${line.lineNumber} (Size ${line.size}): ${line.text}`));
     }
     const extras = [c.size, c.shape, c.material, c.color, c.mounting].filter(Boolean).join(", ");
     if (extras) lines.push(`   Options: ${extras}`);
