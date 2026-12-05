@@ -12,7 +12,7 @@ import { useCart } from "@/lib/cart";
 import { settingsQuery } from "@/lib/queries";
 import { buildOrderMessage, cartTotals, inr, whatsappUrl, type Delivery } from "@/lib/catalog";
 import { supabase } from "@/integrations/supabase/client";
-import { customizationLines } from "@/lib/stamp-text";
+import { customizationLines, lineDescription, lineSpacing } from "@/lib/stamp-text";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({
@@ -90,7 +90,8 @@ function CartPage() {
             <li key={i.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 p-4 sm:flex sm:gap-4">
               <div className="col-span-2 min-w-0 flex-1 sm:col-span-1">
                 <p className="font-medium">{i.productName}</p>
-                {customizationLines(i.customization).map((line) => <p key={line.lineNumber} className="break-words text-sm text-muted-foreground">Line {line.lineNumber} (Size {line.size}): “{line.text}”</p>)}
+                {customizationLines(i.customization).map((line) => <p key={line.lineNumber} className="break-words text-sm text-muted-foreground">{lineDescription(line)}</p>)}
+                <p className="text-xs text-muted-foreground">Line spacing: {Math.round(lineSpacing(i.customization.lineSpacing) * 100)}%</p>
                 <p className="text-xs text-muted-foreground">{[i.customization.size, i.customization.shape, i.customization.material, i.customization.color, i.customization.mounting].filter(Boolean).join(" · ")}</p>
               </div>
               <Input type="number" min={1} max={99} className="w-20" value={i.quantity} onChange={(e) => setQty(i.key, Number(e.target.value) || 1)} aria-label="Quantity" />

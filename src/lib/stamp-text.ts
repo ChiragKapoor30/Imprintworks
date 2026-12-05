@@ -3,9 +3,41 @@ export type TextSize = typeof TEXT_SIZES[number];
 export const DEFAULT_TEXT_SIZE: TextSize = 12;
 export const MAX_TEXT_LINES = 6;
 // Optional legacy fields keep older family-based and text-only carts readable.
-export type TextLine = { text: string; size?: string | number; font?: string; lineNumber?: number };
-export type ActiveTextLine = { text: string; size: TextSize; lineNumber: number };
-export type TextFitReport = ActiveTextLine & { reduced: boolean };
+export type Alignment = "left" | "center" | "right";
+export type TextLine = { text: string; size?: string | number; font?: string; lineNumber?: number; alignment?: string; bold?: boolean; tracking?: number; nudge?: number };
+export type ActiveTextLine = { text: string; size: TextSize; lineNumber: number; alignment: Alignment; bold: boolean; tracking: number; nudge: number };
+export type TextFitReport = ActiveTextLine & { reduced: boolean; maxSize: TextSize; signature: string };
+export const DEFAULT_LINE_SPACING = 1;
+
+export function bounded(value: number | undefined, min: number, max: number, fallback = 0) {
+  return Math.max(min, Math.min(max, value !== undefined && Number.isFinite(value) ? value : fallback));
+}
+export function alignment(value?: string): Alignment {
+  return value === "left" || value === "right" ? value : "center";
+}
+export function normalizeLine(line: TextLine, index = 0): ActiveTextLine {
+  return { text: line.text.trim(), size: textSize(line.size), lineNumber: line.lineNumber ?? index + 1,
+    alignment: alignment(line.alignment), bold: line.bold === true,
+    tracking: bounded(line.tracking, 0, 20), nudge: bounded(line.nudge, -10, 10) };
+}
+export function lineSpacing(value?: number) { return bounded(value, 0.6, 1.4, DEFAULT_LINE_SPACING); }
+export function lineDescription(line: ActiveTextLine) {
+  return `Line ${line.lineNumber}: ${line.text} (Size ${line.size}, ${line.bold ? "Bold" : "Regular"}, ${line.alignment[0]?.toUpperCase()}${line.alignment.slice(1)}, Tracking ${line.tracking}%, Nudge ${line.nudge}%)`;
+}
+export function largestFittingSize(size: TextSize, capacity: number): TextSize {
+  const maximum = size * capacity;
+  return [...TEXT_SIZES].reverse().find((candidate) => candidate <= maximum + 0.000001) ?? 2;
+}
+export function lineLayout(count: number, index: number, width: number, height: number, round: boolean, gap = 1, nudge = 0) {
+  const base = height / Math.max(count, 1);
+  const spacing = count > 1 ? Math.min(base * lineSpacing(gap), (height - base * 0.8) / (count - 1)) : base;
+  const rowHeight = Math.min(base, spacing) * 0.6;
+  const y = ((count - 1) / 2 - index) * spacing + bounded(nudge, -10, 10) / 100 * Math.min(base, spacing);
+  const edge = Math.abs(y) + rowHeight / 2;
+  const availableWidth = round ? width * Math.sqrt(Math.max(0, 1 - (edge / (height / 2)) ** 2)) : width;
+  return { width: availableWidth, rowHeight, y, fontHeight: base };
+}
+export function fitSignature(line: ActiveTextLine, gap: number) { return JSON.stringify([line, lineSpacing(gap)]); }
 
 export function textSize(value?: string | number): TextSize {
   if (value === "Small") return 8;
@@ -15,9 +47,7 @@ export function textSize(value?: string | number): TextSize {
 }
 
 export function activeTextLines(lines: readonly TextLine[]): ActiveTextLine[] {
-  return lines.slice(0, MAX_TEXT_LINES).map((line, index) => ({
-    text: line.text.trim(), size: textSize(line.size), lineNumber: line.lineNumber ?? index + 1,
-  })).filter((line) => line.text);
+  return lines.slice(0, MAX_TEXT_LINES).map(normalizeLine).filter((line) => line.text);
 }
 
 export function customizationLines(customization: { lines?: TextLine[] | undefined; text: string; secondLine: string }): ActiveTextLine[] {

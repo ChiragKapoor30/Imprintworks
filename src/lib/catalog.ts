@@ -1,4 +1,4 @@
-import { customizationLines, type TextLine } from "./stamp-text";
+import { customizationLines, lineDescription, lineSpacing, type TextLine } from "./stamp-text";
 
 export type SizeOption = { label: string; price: number };
 export type Customization = {
@@ -6,6 +6,7 @@ export type Customization = {
   secondLine: string;
   lineCount?: number | undefined;
   lines?: TextLine[] | undefined;
+  lineSpacing?: number;
   size: string;
   shape?: string | undefined;
   color?: string | undefined;
@@ -57,7 +58,8 @@ export function buildOrderMessage(items: CartItem[], d: Delivery, reference: str
     const textLines = customizationLines(c);
     if (textLines.length) {
       lines.push(`   Text (${textLines.length} lines): ${textLines.map((line) => line.text).join(" / ")}`);
-      textLines.forEach((line) => lines.push(`   Line ${line.lineNumber} (Size ${line.size}): ${line.text}`));
+      textLines.forEach((line) => lines.push(`   ${lineDescription(line)}`));
+      lines.push(`   Line spacing: ${Math.round(lineSpacing(c.lineSpacing) * 100)}%`);
     }
     const extras = [c.size, c.shape, c.material, c.color, c.mounting].filter(Boolean).join(", ");
     if (extras) lines.push(`   Options: ${extras}`);

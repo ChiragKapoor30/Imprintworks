@@ -1,10 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Text, RoundedBox, Environment, Lightformer, ContactShadows } from "@react-three/drei";
-import { activeTextLines, fitTextScale, preferredTextSize, type TextLine, type ActiveTextLine, type TextFitReport } from "@/lib/stamp-text";
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Canvas, useThree } from "@react-three/fiber";
+import { OrbitControls, Text, Line, RoundedBox, Environment, Lightformer, ContactShadows } from "@react-three/drei";
+import { activeTextLines, fitTextScale, preferredTextSize, largestFittingSize, lineLayout, fitSignature, type TextLine, type ActiveTextLine, type TextFitReport } from "@/lib/stamp-text";
 
+const DEFAULT_INK = "#1f3f8f";
 const COLORS: Record<string, string> = {
-  Blue: "#1f3f8f", Black: "#1b1b1b", Red: "#a3271f", Green: "#2c6b3a", Walnut: "#6b4428", Burgundy: "#6e1f2c",
+  Blue: DEFAULT_INK, Black: "#1b1b1b", Red: "#a3271f", Green: "#2c6b3a", Walnut: "#6b4428", Burgundy: "#6e1f2c",
   Silver: "#c9c9c9", Gold: "#c9a24a", White: "#f5f5f2",
 };
 const MATERIALS: Record<string, { color: string; metal: number; rough: number; opacity?: number }> = {
@@ -16,35 +17,68 @@ const MATERIALS: Record<string, { color: string; metal: number; rough: number; o
   "Black anodized": { color: "#222428", metal: 0.8, rough: 0.35 },
 };
 
-type FitCallback = { onFit?: ((report: TextFitReport) => void) | undefined };
+type FitCallback = { onFit?: ((report: TextFitReport) => void) | undefined; gap?: number | undefined; selected?: number | undefined; onSelect?: ((number: number) => void) | undefined };
 export type PreviewProps = FitCallback & { kind: "plate" | "stamp"; lines: TextLine[]; shape?: string | undefined; color?: string | undefined; material?: string | undefined; body?: string | undefined; model?: string | undefined };
 type TextMesh = Parameters<NonNullable<ComponentProps<typeof Text>["onSync"]>>[0];
 
-function FittedLine({ line, fontSize, width, rowHeight, y, z, ink, onFit }: FitCallback & { line: ActiveTextLine; fontSize: number; width: number; rowHeight: number; y: number; z: number; ink: string }) {
+function FittedLine({ line, fontSize, width, rowHeight, y, z, ink, onFit, gap = 1, selected, onSelect }: FitCallback & { line: ActiveTextLine; fontSize: number; width: number; rowHeight: number; y: number; z: number; ink: string }) {
   const meshRef = useRef<TextMesh | null>(null);
+  const [box, setBox] = useState({ width: 0, height: 0, x: 0 });
+  const outline = line.bold ? fontSize * 0.025 : 0;
   const fit = useCallback((mesh: TextMesh) => {
     const bounds = mesh.textRenderInfo?.blockBounds;
     // Wait for glyphs matching the current text/size before reporting a fit.
     if (!bounds || mesh.textRenderInfo?.parameters.text !== line.text || mesh.textRenderInfo?.parameters.fontSize !== fontSize) return;
-    const scale = fitTextScale(bounds[2] - bounds[0], bounds[3] - bounds[1], width, rowHeight);
+    if (mesh.textRenderInfo?.parameters.letterSpacing !== line.tracking / 100) return;
+    const measuredWidth = bounds[2] - bounds[0] + outline * 2;
+    const measuredHeight = bounds[3] - bounds[1] + outline * 2;
+    const capacity = Math.min(width / Math.max(measuredWidth, 0.001), rowHeight / Math.max(measuredHeight, 0.001));
+    const scale = fitTextScale(measuredWidth, measuredHeight, width, rowHeight);
+    const fittedWidth = measuredWidth * scale;
+    const x = line.alignment === "left" ? -(width - fittedWidth) / 2 : line.alignment === "right" ? (width - fittedWidth) / 2 : 0;
     mesh.scale.setScalar(scale);
-    onFit?.({ text: line.text, size: line.size, lineNumber: line.lineNumber, reduced: scale < 1 - 0.000001 });
-  }, [line.text, line.size, line.lineNumber, fontSize, width, rowHeight, onFit]);
+    mesh.position.x = x;
+    setBox((previous) => previous.width === fittedWidth && previous.height === measuredHeight * scale && previous.x === x ? previous : { width: fittedWidth, height: measuredHeight * scale, x });
+    onFit?.({ ...line, reduced: scale < 1 - 0.000001, maxSize: largestFittingSize(line.size, capacity), signature: fitSignature(line, gap) });
+  }, [line, fontSize, width, rowHeight, onFit, outline, gap]);
   useLayoutEffect(() => {
     if (meshRef.current) fit(meshRef.current);
   }, [fit]);
-  return <Text ref={meshRef} position={[0, y, z]} fontSize={fontSize} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center" onSync={fit}>{line.text}</Text>;
+  return <group position={[0, y, z]}>
+    <Text ref={meshRef} fontSize={fontSize} letterSpacing={line.tracking / 100} outlineWidth={outline} outlineColor={ink} whiteSpace="nowrap" color={ink} anchorX="center" anchorY="middle" textAlign="center" onSync={fit}>{line.text}</Text>
+    {onSelect && <mesh position={[0, 0, 0.03]} onClick={(event) => { event.stopPropagation(); onSelect(line.lineNumber); }}><planeGeometry args={[width, rowHeight]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>}
+    {selected === line.lineNumber && box.width > 0 && <Line position={[box.x, 0, 0.04]} points={[[-box.width / 2, -box.height / 2, 0], [box.width / 2, -box.height / 2, 0], [box.width / 2, box.height / 2, 0], [-box.width / 2, box.height / 2, 0], [-box.width / 2, -box.height / 2, 0]]} color={ink} lineWidth={1} />}
+  </group>;
 }
 
-function ImpressionLines({ lines, width, height, ink, z = 0.015, round = false, onFit }: FitCallback & { lines: TextLine[]; width: number; height: number; ink: string; z?: number; round?: boolean }) {
+function ImpressionLines({ lines, width, height, ink, z = 0.015, round = false, onFit, gap = 1, selected, onSelect }: FitCallback & { lines: TextLine[]; width: number; height: number; ink: string; z?: number; round?: boolean }) {
   const active = activeTextLines(lines);
-  const spacing = height / Math.max(active.length, 1);
   return <group>{active.map((line, index) => {
-    const fontSize = preferredTextSize(line.size, height, spacing);
-    const y = ((active.length - 1) / 2 - index) * spacing;
-    const availableWidth = round ? width * Math.sqrt(Math.max(0.1, 1 - ((Math.abs(y) + spacing * 0.4) / (height / 2)) ** 2)) : width;
-    return <FittedLine key={line.lineNumber} line={line} fontSize={fontSize} width={availableWidth} rowHeight={spacing * 0.8} y={y} z={z} ink={ink} onFit={onFit} />;
+    const layout = lineLayout(active.length, index, width, height, round, gap, line.nudge);
+    const fontSize = preferredTextSize(line.size, height, layout.fontHeight);
+    return <FittedLine key={line.lineNumber} line={line} fontSize={fontSize} width={layout.width} rowHeight={layout.rowHeight} y={layout.y} z={z} ink={ink} onFit={onFit} gap={gap} selected={selected} onSelect={onSelect} />;
   })}</group>;
+}
+
+function ImpressionCamera({ width, height }: { width: number; height: number }) {
+  const { camera, size } = useThree();
+  useLayoutEffect(() => { camera.zoom = Math.min(size.width / width, size.height / height); camera.updateProjectionMatrix(); }, [camera, size.width, size.height, width, height]);
+  return null;
+}
+
+export function ImpressionPreview(p: PreviewProps) {
+  const round = p.kind !== "plate" && (p.model === "self-inking-office-stamp" || p.model === "fine-detail-pre-inked-stamp" || p.model === "custom-company-seal" || (p.model !== "everyday-rubber-stamp" && p.shape === "Round"));
+  const width = p.kind === "plate" ? 2.9 : p.model === "fine-detail-pre-inked-stamp" ? 0.88 : p.model === "custom-company-seal" ? 1.2 : p.model === "self-inking-office-stamp" ? 1.12 : p.model === "everyday-rubber-stamp" ? 1.665 : round ? 1.3 : 1.7;
+  const height = p.kind === "plate" ? 1.05 : round ? width : p.model === "everyday-rubber-stamp" ? 0.76 : 0.78;
+  const ink = COLORS[p.color ?? ""] ?? DEFAULT_INK;
+  const guide = round ? Array.from({ length: 65 }, (_, i): [number, number, number] => [Math.cos(i * Math.PI / 32) * width / 2, Math.sin(i * Math.PI / 32) * height / 2, 0]) : [[-width / 2, -height / 2, 0], [width / 2, -height / 2, 0], [width / 2, height / 2, 0], [-width / 2, height / 2, 0], [-width / 2, -height / 2, 0]] as [number, number, number][];
+  return <div className="h-full w-full" data-impression-ready><Canvas orthographic camera={{ position: [0, 0, 5], zoom: 1 }} dpr={[1, 2]}>
+    <ImpressionCamera width={width * 1.25} height={height * 1.3} />
+    <Line points={guide} color={ink} transparent opacity={0.3} lineWidth={1} dashed dashSize={0.025} gapSize={0.02} />
+    <Line points={[[0, -height * 0.6, 0], [0, height * 0.6, 0]]} color={ink} transparent opacity={0.15} lineWidth={1} />
+    <Line points={round ? guide.map(([x, y, z]) => [x * 1.15, y * 1.15, z] as [number, number, number]) : guide.map(([x, y, z]) => [x * 1.1, y * 1.1, z] as [number, number, number])} color={ink} transparent opacity={0.6} lineWidth={1} />
+    <ImpressionLines {...p} width={width} height={height} ink={ink ?? ""} round={round} />
+  </Canvas></div>;
 }
 
 export default function Preview3D(p: PreviewProps) {
@@ -67,19 +101,19 @@ export default function Preview3D(p: PreviewProps) {
   );
 }
 
-function Plate({ lines, material, ink, onFit }: PreviewProps & { ink: string }) {
+function Plate({ lines, material, ink, onFit, gap }: PreviewProps & { ink: string }) {
   const m = MATERIALS[material ?? ""] ?? { color: "#b9bcbf", metal: 1, rough: 0.4 };
   return (
     <group rotation={[-0.15, 0, 0]}>
       <RoundedBox args={[3.2, 1.3, 0.08]} radius={0.04}>
         <meshStandardMaterial color={m.color} metalness={m.metal} roughness={m.rough} transparent={!!m.opacity} opacity={m.opacity ?? 1} />
       </RoundedBox>
-      <ImpressionLines lines={lines} width={2.9} height={1.05} ink={ink} z={0.05} onFit={onFit} />
+      <ImpressionLines lines={lines} width={2.9} height={1.05} ink={ink} z={0.05} onFit={onFit} gap={gap} />
     </group>
   );
 }
 
-function Stamp({ lines, shape, body, ink, onFit }: PreviewProps & { ink: string }) {
+function Stamp({ lines, shape, body, ink, onFit, gap }: PreviewProps & { ink: string }) {
   const round = shape === "Round";
   const bodyColor = COLORS[body ?? ""] ?? "#6b4428";
   return (
@@ -98,20 +132,20 @@ function Stamp({ lines, shape, body, ink, onFit }: PreviewProps & { ink: string 
         ) : (
           <mesh><planeGeometry args={[1.85, 0.95]} /><meshStandardMaterial color="#f1ece2" side={2} /></mesh>
         )}
-        <ImpressionLines lines={lines} width={round ? 1.3 : 1.7} height={round ? 1.3 : 0.78} round={round} ink={ink} onFit={onFit} />
+        <ImpressionLines lines={lines} width={round ? 1.3 : 1.7} height={round ? 1.3 : 0.78} round={round} ink={ink} onFit={onFit} gap={gap} />
       </group>
     </group>
   );
 }
 
 type SP = PreviewProps & { ink: string };
-function Face({ lines, ink, round, w = 1.85, h = 0.95, y = -0.02, bg = "#f1ece2", onFit }: SP & { round: boolean; w?: number; h?: number; y?: number; bg?: string }) {
+function Face({ lines, ink, round, w = 1.85, h = 0.95, y = -0.02, bg = "#f1ece2", onFit, gap }: SP & { round: boolean; w?: number; h?: number; y?: number; bg?: string }) {
   const r = Math.min(w, h) / 2;
   return (
     <group position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
       <mesh>{round ? <circleGeometry args={[r, 48]} /> : <planeGeometry args={[w, h]} />}<meshStandardMaterial color={bg} side={2} /></mesh>
       {round && <mesh position={[0, 0, 0.012]}><ringGeometry args={[r * 0.86, r * 0.92, 48]} /><meshBasicMaterial color={ink} side={2} /></mesh>}
-      <ImpressionLines lines={lines} width={round ? r * 1.6 : w * 0.9} height={round ? r * 1.6 : h * 0.8} round={round} ink={ink} onFit={onFit} />
+      <ImpressionLines lines={lines} width={round ? r * 1.6 : w * 0.9} height={round ? r * 1.6 : h * 0.8} round={round} ink={ink} onFit={onFit} gap={gap} />
     </group>
   );
 }
@@ -173,7 +207,7 @@ function WaxSeal(p: SP) {
         <mesh><cylinderGeometry args={[0.95, 1.0, 0.12, 12]} /><meshStandardMaterial color={gold} metalness={0.6} roughness={0.35} /></mesh>
         <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.7, 0.76, 48]} /><meshStandardMaterial color="#8a6418" metalness={0.6} roughness={0.4} /></mesh>
         <group position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ImpressionLines lines={p.lines} width={1.2} height={1.2} round ink="#7a560f" z={0} onFit={p.onFit} />
+          <ImpressionLines lines={p.lines} width={1.2} height={1.2} round ink="#7a560f" z={0} onFit={p.onFit} gap={p.gap} />
         </group>
       </group>
     </>

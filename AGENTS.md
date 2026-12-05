@@ -36,3 +36,5 @@ use the editor.
 - Use shared numeric text-size normalization for preview and orders, mapping legacy labels and retaining original line numbers so blank lines do not mislabel order details.
 - Render each impression line with Drei's original default typeface and fit measured glyph bounds within its face/row so size changes never wrap or overflow.
 - Report fitting from the rendered glyph measurements to the customizer so reduction hints reflect the actual face and row constraints, not character-count estimates.
+- Share row geometry and measured fitting between the orthographic impression editor and 3D model; use bounded row-relative nudges to prevent line collisions, and derive auto-fit sizes from measured capacity.
+- Keep line formatting normalization and order descriptions in the stamp-text module, and preserve explicit line numbers through add/remove and cart persistence.

@@ -5,13 +5,14 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { activeTextLines, DEFAULT_TEXT_SIZE, MAX_TEXT_LINES, TEXT_SIZES, textSize, type TextLine, type TextFitReport } from "@/lib/stamp-text";
+import { TextLineEditor } from "@/components/store/TextLineEditor";
+import { activeTextLines, DEFAULT_TEXT_SIZE, MAX_TEXT_LINES, fitSignature, type TextLine, type TextFitReport } from "@/lib/stamp-text";
 import { productsQuery } from "@/lib/queries";
 import { inr, isPlate, priceForSize } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 
 const Preview3D = lazy(() => import("@/components/store/Preview3D"));
+const ImpressionPreview = lazy(() => import("@/components/store/Preview3D").then((module) => ({ default: module.ImpressionPreview })));
 
 export const Route = createFileRoute("/product/$slug")({
   loader: async ({ context, params }) => {
@@ -56,22 +57,50 @@ function ProductPage() {
   const o = p.customization_options ?? {};
   const plate = isPlate(p.product_categories?.slug) || !!o.materials;
   const sizes = p.price_options?.sizes ?? [];
-  const [lineCount, setLineCount] = useState(2);
+  const [visible, setVisible] = useState([1, 2]);
+  const [selected, setSelected] = useState(1);
+  const [gap, setGap] = useState(1);
+  const [view, setView] = useState<"impression" | "model">("impression");
   const [lines, setLines] = useState<TextLine[]>(() => Array.from({ length: MAX_TEXT_LINES }, (_, index) => ({
     text: index === 0 ? (plate ? "Dr. A. Sharma" : "ACME TRADERS") : index === 1 ? (plate ? "Cabin 204" : "New Delhi") : "",
     size: DEFAULT_TEXT_SIZE,
+    lineNumber: index + 1,
   })));
-  const visibleLines = lines.slice(0, lineCount);
+  const visibleLines = lines.filter((_, index) => visible.includes(index + 1));
   const previewLines = activeTextLines(visibleLines);
   const [fitReports, setFitReports] = useState<Record<number, TextFitReport>>({});
   const reportFit = useCallback((report: TextFitReport) => {
     setFitReports((current) => {
       const previous = current[report.lineNumber];
-      if (previous?.text === report.text && previous.size === report.size && previous.reduced === report.reduced) return current;
+      if (previous?.signature === report.signature && previous.maxSize === report.maxSize && previous.reduced === report.reduced) return current;
       return { ...current, [report.lineNumber]: report };
     });
   }, []);
-  const updateLine = (index: number, patch: Partial<TextLine>) => setLines((current) => current.map((line, i) => i === index ? { ...line, ...patch } : line));
+  const updateLine = (number: number, patch: Partial<TextLine>) => setLines((current) => current.map((line, i) => i + 1 === number ? { ...line, ...patch } : line));
+  const addLine = () => {
+    const number = Array.from({ length: MAX_TEXT_LINES }, (_, i) => i + 1).find((i) => !visible.includes(i));
+    if (number === undefined) return;
+    setVisible((current) => [...current, number].sort((a, b) => a - b));
+    setSelected(number);
+  };
+  const removeLine = (number: number) => {
+    updateLine(number, { text: "", size: 12, alignment: "center", bold: false, tracking: 0, nudge: 0 });
+    const remaining = visible.filter((i) => i !== number);
+    setVisible(remaining);
+    if (selected === number) setSelected(remaining[0] ?? 1);
+  };
+  const canAutoFit = previewLines.length > 0 && previewLines.every((line) => fitReports[line.lineNumber]?.signature === fitSignature(line, gap));
+  const autoFit = () => {
+    if (!canAutoFit) return;
+    setLines((current) => current.map((line) => {
+      const report = fitReports[line.lineNumber ?? 0];
+      return report && visible.includes(report.lineNumber) ? { ...line, size: report.maxSize } : line;
+    }));
+  };
+  const reset = () => {
+    setGap(1);
+    setLines((current) => current.map((line) => ({ ...line, size: 12, alignment: "center", bold: false, tracking: 0, nudge: 0 })));
+  };
   const [size, setSize] = useState(sizes[0]?.label ?? "");
   const [shape, setShape] = useState(o.shapes?.[0]);
   const [color, setColor] = useState((o.inkColors ?? o.textColors)?.[0]);
@@ -85,48 +114,37 @@ function ProductPage() {
 
   const addToCart = () => {
     add({ key: crypto.randomUUID(), productId: p.id, productName: p.name, unitPrice: unit, quantity: qty,
-      customization: { text: previewLines[0]?.text ?? "", secondLine: previewLines.slice(1).map((line) => line.text).join(" / "), lines: previewLines, lineCount: previewLines.length, size, shape, color: [color, body].filter(Boolean).join(" / "), material, mounting } });
+      customization: { text: previewLines[0]?.text ?? "", secondLine: previewLines.slice(1).map((line) => line.text).join(" / "), lines: previewLines, lineCount: previewLines.length, lineSpacing: gap, size, shape, color: [color, body].filter(Boolean).join(" / "), material, mounting } });
     toast.success("Added to cart");
     nav({ to: "/cart" });
   };
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-10 lg:grid-cols-[1.2fr_1fr]">
-      <div className="h-[380px] overflow-hidden rounded-lg border border-border bg-muted lg:sticky lg:top-24 lg:h-[520px]">
+    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-6 lg:grid-cols-[1.2fr_1fr] lg:py-10">
+      <div className="sticky top-16 z-10 min-w-0 self-start overflow-hidden rounded-md border border-border bg-card lg:top-24">
+        <div className="flex items-center justify-between border-b border-border px-3 py-2">
+          <span className="text-xs font-medium text-muted-foreground">{view === "impression" ? "Stamp impression" : "3D model"}</span>
+          <div className="flex gap-1" role="group" aria-label="Preview view">
+            <Button variant={view === "impression" ? "secondary" : "ghost"} size="sm" onClick={() => setView("impression")}>Impression</Button>
+            <Button variant={view === "model" ? "secondary" : "ghost"} size="sm" onClick={() => setView("model")}>3D</Button>
+          </div>
+        </div>
+        <div className="h-[200px] sm:h-[340px] lg:h-[480px]">
         <ClientOnly fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Loading preview…</div>}>
           <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Loading preview…</div>}>
-            <Preview3D kind={plate ? "plate" : "stamp"} lines={previewLines} shape={shape} color={color} material={material} body={body} model={slug} onFit={reportFit} />
+            {view === "impression" ? <ImpressionPreview kind={plate ? "plate" : "stamp"} lines={previewLines} shape={shape} color={color} model={slug} gap={gap} selected={selected} onSelect={setSelected} onFit={reportFit} /> : <Preview3D kind={plate ? "plate" : "stamp"} lines={previewLines} shape={shape} color={color} material={material} body={body} model={slug} gap={gap} onFit={reportFit} />}
           </Suspense>
         </ClientOnly>
+        </div>
       </div>
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-6">
         <div>
           <Link to="/" className="text-sm text-muted-foreground hover:text-primary">← Catalog</Link>
           <p className="mt-3 text-xs uppercase tracking-wider text-primary">{p.product_categories?.name}</p>
           <h1 className="mt-1 font-display text-4xl">{p.name}</h1>
           <p className="mt-2 text-muted-foreground">{p.short_description}</p>
-          <p className="mt-2 text-xs text-muted-foreground">Drag the preview to rotate it.</p>
         </div>
-        <Opt label="Number of Lines" values={["1", "2", "3", "4", "5", "6"]} value={String(lineCount)} onChange={(v) => setLineCount(Number(v))} />
-        {visibleLines.map((line, index) => {
-          const report = fitReports[index + 1];
-          const reduced = !!line.text.trim() && report?.text === line.text.trim() && report.size === textSize(line.size) && report.reduced;
-          return (
-          <div key={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_170px]">
-            <div className="min-w-0 space-y-2">
-              <Label htmlFor={`t${index + 1}`}>Line {index + 1} (optional)</Label>
-              <Input id={`t${index + 1}`} maxLength={50} value={line.text} aria-describedby={reduced ? `fit-hint${index + 1}` : undefined} onChange={(e) => updateLine(index, { text: e.target.value })} />
-            </div>
-            <div className="min-w-0 space-y-2">
-              <Label htmlFor={`text-size${index + 1}`}>Font size</Label>
-              <Select value={String(textSize(line.size))} onValueChange={(size) => updateLine(index, { size: textSize(size) })}>
-                <SelectTrigger id={`text-size${index + 1}`} aria-label={`Font size for line ${index + 1}`} className="h-9 min-w-0"><SelectValue /></SelectTrigger>
-                <SelectContent>{TEXT_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            {reduced && <p id={`fit-hint${index + 1}`} className="col-span-2 text-xs text-muted-foreground">Reduced to fit the stamp</p>}
-          </div>
-        );})}
+        <TextLineEditor lines={lines} visible={visible} selected={selected} gap={gap} reports={fitReports} onSelect={setSelected} onChange={updateLine} onAdd={addLine} onRemove={removeLine} onGap={setGap} onAutoFit={autoFit} onReset={reset} canAutoFit={canAutoFit} />
         <Opt label="Size" values={sizes.map((s) => s.label)} value={size} onChange={setSize} />
         <Opt label="Shape" values={o.shapes} value={shape} onChange={setShape} />
         <Opt label={o.textColors ? "Text colour" : "Ink colour"} values={o.inkColors ?? o.textColors} value={color} onChange={setColor} />
