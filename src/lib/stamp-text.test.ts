@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { activeTextLines, customizationLines, DEFAULT_TEXT_SIZE, TEXT_SIZES, textSize, preferredTextSize, fitTextScale, alignment, largestFittingSize, lineLayout, normalizeLine } from "./stamp-text";
 import { buildOrderMessage, cartTotals, type CartItem } from "./catalog";
 
-const defaults = { alignment: "center", bold: false, tracking: 0, nudge: 0 };
+const defaults = { alignment: "center", bold: false, tracking: 0, nudge: 0, spaceAbove: 0 };
+const delivery = { name: "Test", phone: "1", address: "x", city: "c", state: "s", postal: "1", notes: "" };
 
 describe("stamp text lines", () => {
   it("supports six lines and ignores anything beyond six", () => {
@@ -28,15 +29,15 @@ describe("stamp text lines", () => {
     const text = "A VERY LONG COMPANY NAME WITH MANY WORDS 1234567890";
     expect(activeTextLines([{ text, size: 40 }])).toEqual([{ ...defaults, text, size: 40, lineNumber: 1 }]);
   });
-  it("reads both older text-only and family-based carts using 12", () => {
+  it("reads both older text-only and family-based carts using 12 and default per-line spacing", () => {
     expect(customizationLines({ text: "ACME", secondLine: " / Delhi" })).toEqual([{ ...defaults, text: "ACME", size: 12, lineNumber: 1 }, { ...defaults, text: "Delhi", size: 12, lineNumber: 3 }]);
     expect(customizationLines({ text: "", secondLine: "", lines: [{ text: "ACME", font: "Lora" }] })).toEqual([{ ...defaults, text: "ACME", size: 12, lineNumber: 1 }]);
   });
   it("includes nonempty text and its size with original numbering without changing totals", () => {
     const item: CartItem = { key: "a", productId: "p", productName: "Stamp", unitPrice: 349, quantity: 2, customization: { text: "", secondLine: "", size: "Medium", lines: [{ text: "", size: 8 }, { text: "ACME", size: 16 }, { text: "Delhi", size: 12 }] } };
-    const message = buildOrderMessage([item], { name: "Test", phone: "1", address: "x", city: "c", state: "s", postal: "1", notes: "" }, "IW-TEST", "Thanks");
-    expect(message).toContain("Line 2: ACME (Size 16, Regular, Center, Tracking 0%, Nudge 0%)");
-    expect(message).toContain("Line 3: Delhi (Size 12, Regular, Center, Tracking 0%, Nudge 0%)");
+    const message = buildOrderMessage([item], delivery, "IW-TEST", "Thanks");
+    expect(message).toContain("Line 2: ACME (Size 16, Regular, Center, Tracking 0%, Nudge 0%, Space above 0%)");
+    expect(message).toContain("Line 3: Delhi (Size 12, Regular, Center, Tracking 0%, Nudge 0%, Space above 0%)");
     expect(message).not.toContain("Line 1");
     expect(cartTotals([item])).toEqual({ quantity: 2, total: 698 });
   });
@@ -86,13 +87,28 @@ describe("professional stamp editor", () => {
       });
     }
   });
-  it("normalizes bounded tracking and nudge while preserving bold", () => {
-    expect(normalizeLine({ text: "ACME", alignment: "right", bold: true, tracking: 90, nudge: -50 })).toEqual({ text: "ACME", size: 12, lineNumber: 1, alignment: "right", bold: true, tracking: 20, nudge: -10 });
+  it("normalizes bounded tracking, nudge and per-line space above while preserving bold", () => {
+    expect(normalizeLine({ text: "ACME", alignment: "right", bold: true, tracking: 90, nudge: -50, spaceAbove: 150 })).toEqual({ text: "ACME", size: 12, lineNumber: 1, alignment: "right", bold: true, tracking: 20, nudge: -10, spaceAbove: 100 });
+    expect(normalizeLine({ text: "ACME", spaceAbove: -20 }).spaceAbove).toBe(0);
+    expect(normalizeLine({ text: "ACME", spaceAbove: 35 }).spaceAbove).toBe(35);
   });
-  it("includes all formatting and shared spacing in orders, skipping blank line 1", () => {
-    const item: CartItem = { key: "a", productId: "p", productName: "Stamp", unitPrice: 349, quantity: 1, customization: { text: "", secondLine: "", size: "Medium", lineSpacing: 1.2, lines: [{ text: "" }, { text: "ACME", size: 16, alignment: "center", bold: true, tracking: 4, nudge: 2 }] } };
-    const message = buildOrderMessage([item], { name: "Test", phone: "1", address: "x", city: "c", state: "s", postal: "1", notes: "" }, "IW-TEST", "Thanks");
-    expect(message).toContain("Line 2: ACME (Size 16, Bold, Center, Tracking 4%, Nudge 2%)");
+  it("keeps six rows separate and inside a round face with maximum per-line spacing and nudges", () => {
+    for (const gap of [0.6, 1, 1.4]) {
+      const spaces = [100, 35, 70, 100, 45, 90];
+      const nudges = [-10, 10, -10, 10, -10, 10];
+      const rows = spaces.map((space, i) => lineLayout(6, i, 1.12, 1.12, true, gap, nudges[i], space, spaces, nudges));
+      rows.forEach((row, i) => {
+        expect(Math.abs(row.y) + row.rowHeight / 2).toBeLessThanOrEqual(0.560001);
+        expect((row.width / 2) ** 2 + (Math.abs(row.y) + row.rowHeight / 2) ** 2).toBeCloseTo(0.56 ** 2);
+        const next = rows[i + 1];
+        if (next) expect(row.y - row.rowHeight / 2).toBeGreaterThan(next.y + next.rowHeight / 2);
+      });
+    }
+  });
+  it("includes each line's settings and space above in orders, skipping blank line 1", () => {
+    const item: CartItem = { key: "a", productId: "p", productName: "Stamp", unitPrice: 349, quantity: 1, customization: { text: "", secondLine: "", size: "Medium", lineSpacing: 1.2, lines: [{ text: "" }, { text: "ACME", size: 16, alignment: "center", bold: true, tracking: 4, nudge: 2, spaceAbove: 35 }] } };
+    const message = buildOrderMessage([item], delivery, "IW-TEST", "Thanks");
+    expect(message).toContain("Line 2: ACME (Size 16, Bold, Center, Tracking 4%, Nudge 2%, Space above 35%)");
     expect(message).toContain("Line spacing: 120%");
     expect(message).not.toContain("Line 1:");
   });

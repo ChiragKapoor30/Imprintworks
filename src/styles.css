@@ -181,11 +181,3 @@
 }
 body { font-family: var(--font-sans); }
 
-@media (max-width: 1023px) {
-  [aria-label="Text line editor"] input,
-  [aria-label="Text line editor"] button,
-  [aria-label="Text line editor"] [role="slider"] {
-    scroll-margin-top: 21rem;
-  }
-}
-

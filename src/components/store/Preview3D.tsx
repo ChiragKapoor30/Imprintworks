@@ -53,8 +53,10 @@ function FittedLine({ line, fontSize, width, rowHeight, y, z, ink, onFit, gap = 
 
 function ImpressionLines({ lines, width, height, ink, z = 0.015, round = false, onFit, gap = 1, selected, onSelect }: FitCallback & { lines: TextLine[]; width: number; height: number; ink: string; z?: number; round?: boolean }) {
   const active = activeTextLines(lines);
+  const spaces = active.map((line) => line.spaceAbove);
+  const nudges = active.map((line) => line.nudge);
   return <group>{active.map((line, index) => {
-    const layout = lineLayout(active.length, index, width, height, round, gap, line.nudge);
+    const layout = lineLayout(active.length, index, width, height, round, gap, line.nudge, line.spaceAbove, spaces, nudges);
     const fontSize = preferredTextSize(line.size, height, layout.fontHeight);
     return <FittedLine key={line.lineNumber} line={line} fontSize={fontSize} width={layout.width} rowHeight={layout.rowHeight} y={layout.y} z={z} ink={ink} onFit={onFit} gap={gap} selected={selected} onSelect={onSelect} />;
   })}</group>;

@@ -59,12 +59,13 @@ function ProductPage() {
   const sizes = p.price_options?.sizes ?? [];
   const [visible, setVisible] = useState([1, 2]);
   const [selected, setSelected] = useState(1);
-  const [gap, setGap] = useState(1);
+  const gap = 1;
   const [view, setView] = useState<"impression" | "model">("impression");
   const [lines, setLines] = useState<TextLine[]>(() => Array.from({ length: MAX_TEXT_LINES }, (_, index) => ({
     text: index === 0 ? (plate ? "Dr. A. Sharma" : "ACME TRADERS") : index === 1 ? (plate ? "Cabin 204" : "New Delhi") : "",
     size: DEFAULT_TEXT_SIZE,
     lineNumber: index + 1,
+    spaceAbove: 0,
   })));
   const visibleLines = lines.filter((_, index) => visible.includes(index + 1));
   const previewLines = activeTextLines(visibleLines);
@@ -84,7 +85,7 @@ function ProductPage() {
     setSelected(number);
   };
   const removeLine = (number: number) => {
-    updateLine(number, { text: "", size: 12, alignment: "center", bold: false, tracking: 0, nudge: 0 });
+    updateLine(number, { text: "", size: 12, alignment: "center", bold: false, tracking: 0, nudge: 0, spaceAbove: 0 });
     const remaining = visible.filter((i) => i !== number);
     setVisible(remaining);
     if (selected === number) setSelected(remaining[0] ?? 1);
@@ -98,8 +99,7 @@ function ProductPage() {
     }));
   };
   const reset = () => {
-    setGap(1);
-    setLines((current) => current.map((line) => ({ ...line, size: 12, alignment: "center", bold: false, tracking: 0, nudge: 0 })));
+    setLines((current) => current.map((line) => ({ ...line, size: 12, alignment: "center", bold: false, tracking: 0, nudge: 0, spaceAbove: 0 })));
   };
   const [size, setSize] = useState(sizes[0]?.label ?? "");
   const [shape, setShape] = useState(o.shapes?.[0]);
@@ -121,7 +121,7 @@ function ProductPage() {
 
   return (
     <main className="mx-auto grid max-w-6xl gap-8 px-4 py-6 lg:grid-cols-[1.2fr_1fr] lg:py-10">
-      <div className="sticky top-16 z-10 min-w-0 self-start overflow-hidden rounded-md border border-border bg-card lg:top-24">
+      <div className="min-w-0 self-start overflow-hidden rounded-md border border-border bg-card lg:sticky lg:top-24">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <span className="text-xs font-medium text-muted-foreground">{view === "impression" ? "Stamp impression" : "3D model"}</span>
           <div className="flex gap-1" role="group" aria-label="Preview view">
@@ -129,7 +129,7 @@ function ProductPage() {
             <Button variant={view === "model" ? "secondary" : "ghost"} size="sm" onClick={() => setView("model")}>3D</Button>
           </div>
         </div>
-        <div className="h-[200px] sm:h-[340px] lg:h-[480px]">
+        <div className="h-[280px] sm:h-[340px] lg:h-[480px]">
         <ClientOnly fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Loading preview…</div>}>
           <Suspense fallback={<div className="flex h-full items-center justify-center text-muted-foreground">Loading preview…</div>}>
             {view === "impression" ? <ImpressionPreview kind={plate ? "plate" : "stamp"} lines={previewLines} shape={shape} color={color} model={slug} gap={gap} selected={selected} onSelect={setSelected} onFit={reportFit} /> : <Preview3D kind={plate ? "plate" : "stamp"} lines={previewLines} shape={shape} color={color} material={material} body={body} model={slug} gap={gap} onFit={reportFit} />}
@@ -144,7 +144,7 @@ function ProductPage() {
           <h1 className="mt-1 font-display text-4xl">{p.name}</h1>
           <p className="mt-2 text-muted-foreground">{p.short_description}</p>
         </div>
-        <TextLineEditor lines={lines} visible={visible} selected={selected} gap={gap} reports={fitReports} onSelect={setSelected} onChange={updateLine} onAdd={addLine} onRemove={removeLine} onGap={setGap} onAutoFit={autoFit} onReset={reset} canAutoFit={canAutoFit} />
+        <TextLineEditor lines={lines} visible={visible} selected={selected} reports={fitReports} onSelect={setSelected} onChange={updateLine} onAdd={addLine} onRemove={removeLine} onAutoFit={autoFit} onReset={reset} canAutoFit={canAutoFit} />
         <Opt label="Size" values={sizes.map((s) => s.label)} value={size} onChange={setSize} />
         <Opt label="Shape" values={o.shapes} value={shape} onChange={setShape} />
         <Opt label={o.textColors ? "Text colour" : "Ink colour"} values={o.inkColors ?? o.textColors} value={color} onChange={setColor} />
